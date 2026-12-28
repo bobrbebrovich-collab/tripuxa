@@ -31,7 +31,7 @@ function handle(method: string, path: string, body: any): unknown {
   const [p, qs = ''] = path.split('?'), q = new URLSearchParams(qs), [a, id] = p.split('/').filter(Boolean)
   if (a === 'search') return { hits: search(q.get('q') ?? '', all as unknown as Town[]) }
   if (a === 'destinations') return { destinations: [...dests, ...popular(all as unknown as Town[])] }
-  if (a === 'places' && id) { const place = placeOf(decodeURIComponent(id)), d = dests.find((x) => x.place.id === place.id); return { place, country: countryOf(place.cc), line: d?.line, highlights: d?.highlights ?? [] } }
+  if (a === 'places' && id && !p.endsWith('/weather')) { const place = placeOf(decodeURIComponent(id)), d = dests.find((x) => x.place.id === place.id); return { place, country: countryOf(place.cc), line: d?.line, highlights: d?.highlights ?? [] } }
   if (a === 'pois') return { items: list(q.get('place')!, q.get('kind') as keyof City), at: '2026-12-16', source: 'tripuxa' }
   if (a === 'stays') {
     const s = { checkin: q.get('checkin')!, checkout: q.get('checkout')!, adults: pax(q), children: [], rooms: 1 }, place = q.get('place')!, card = cardOf(q.get('card')), where = { id: place, cc: placeOf(place)?.cc ?? '', name: cityName(place) }, nights = Math.max(1, Math.round((Date.parse(s.checkout) - Date.parse(s.checkin)) / 864e5))

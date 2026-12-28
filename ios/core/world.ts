@@ -62,6 +62,7 @@ function build(all: Town[]) {
   lands = new Map()
   for (const t of all) { if (!lands.has(t.cc)) lands.set(t.cc, []); lands.get(t.cc)!.push(t) }
 }
+const loved = (t: Town) => Number(file.popular.includes(t.id) || !/^g?\d+$/.test(t.id))
 export function search(q: string, all: Town[]) {
   if (!index) build(all)
   const s = norm(q.trim())
@@ -70,9 +71,11 @@ export function search(q: string, all: Town[]) {
   for (const { town, keys } of index!) { if (town.iata.toLowerCase() === s || keys.some((k) => k.startsWith(s))) start.push(town); else if (s.length > 2 && keys.some((k) => k.includes(` ${s}`))) inside.push(town) }
   // Точное совпадение и направления из редакции впереди, дальше по числу жителей
   const exact = (t: Town) => Number(t.iata.toLowerCase() === s || [t.name.ru, t.name.en, label(t.id) ?? ''].some((n) => norm(n) === s)), big = (x: Town, y: Town) => exact(y) - exact(x) || y.pop - x.pop
-  const land = s.length < 3 ? [] : [...lands!.keys()].filter((cc) => [countryOf(cc).ru, countryOf(cc).en, region(prefs.lang, cc) ?? ''].some((n) => norm(n).startsWith(s))).slice(0, 2).flatMap((cc) => [...lands!.get(cc)!].sort((x, y) => y.pop - x.pop).slice(0, 30))
+  const land = s.length < 3 ? [] : [...lands!.keys()].filter((cc) => [countryOf(cc).ru, countryOf(cc).en, region(prefs.lang, cc) ?? ''].some((n) => norm(n).startsWith(s))).slice(0, 2).flatMap((cc) => [...lands!.get(cc)!].sort((x, y) => loved(y) - loved(x) || y.pop - x.pop).slice(0, 30))
   const cities = [...start.sort(big), ...inside.sort(big)].slice(0, land.length ? 6 : 14)
-  return [...new Map([...cities, ...land].map((t) => [t.id, t])).values()].map((place) => ({ type: 'place', place, country: countryOf(place.cc) }))
+  // Набрали страну целиком: сначала её главные города
+  const whole = land.length && [countryOf(land[0]!.cc).ru, countryOf(land[0]!.cc).en, region(prefs.lang, land[0]!.cc) ?? ''].some((n) => norm(n) === s) && !cities.some(exact)
+  return [...new Map([...(whole ? [...land, ...cities] : [...cities, ...land])].map((t) => [t.id, t])).values()].map((place) => ({ type: 'place', place, country: countryOf(place.cc) }))
 }
 
 /** Куда ездят чаще всего: города сверх редакционных направлений, порядок из scripts/popular.txt. */

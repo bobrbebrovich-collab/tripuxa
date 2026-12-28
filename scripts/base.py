@@ -23,7 +23,11 @@ def norm(s):
 
 
 # В исходной базе город записан под именем района
-RENAME = {('TR', 'Ortahisar'): ('Trabzon', 'Трабзон', 'Q41312'), ('SE', 'Göteborgs stad'): ('Gothenburg', 'Гётеборг', 'Q25287'), ('CO', 'Bogotá D.C.'): ('Bogotá', 'Богота', 'Q2841'), ('US', 'Washington D.C.'): ('Washington', 'Вашингтон', 'Q61')}
+RENAME = {('TR', 'Ortahisar'): ('Trabzon', 'Трабзон', 'Q45301'), ('SE', 'Göteborgs stad'): ('Gothenburg', 'Гётеборг', 'Q25287'), ('CO', 'Bogotá D.C.'): ('Bogotá', 'Богота', 'Q2841'), ('US', 'Washington D.C.'): ('Washington', 'Вашингтон', 'Q61'),
+          ('KW', 'Al Aḩmadī'): ('Kuwait City', 'Эль-Кувейт', 'Q35178'), ('RU', 'Suzdal’'): ('Suzdal', 'Суздаль', 'Q15757'), ('BY', "Homyel'"): ('Gomel', 'Гомель', 'Q2678'), ('NP', 'Kathmandu'): ('Kathmandu', 'Катманду', 'Q3037'),
+          ('PH', 'Cebu City'): ('Cebu City', 'Себу', 'Q1467'), ('ES', 'Palma'): ('Palma de Mallorca', 'Пальма', 'Q8826')}
+MOVE = {'Q35178': (29.3759, 47.9774)}
+DROP = {('IN', 'Pune Division'), ('NG', 'Abuja Municipal')}  # области, а не города
 
 
 def missing(geo):
@@ -58,6 +62,8 @@ def cities():
     for c in geo['cities']:
         if (c[3], c[1]) in RENAME:
             c[1], c[2], c[9] = RENAME[(c[3], c[1])]
+            c[4], c[5] = MOVE.get(c[9], (c[4], c[5]))
+    geo['cities'] = [c for c in geo['cities'] if (c[3], c[1]) not in DROP]
     add = missing(geo['cities'])
     rows = geo['cities'] + add
     # Аэропорты, которые не достались никому, но стоят рядом с новым городом

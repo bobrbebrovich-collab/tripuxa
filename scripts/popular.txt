@@ -51,7 +51,7 @@ GB Edinburgh
 FR Nice, Lyon, Marseille, Bordeaux, Strasbourg, Toulouse, Cannes
 GB London, Edinburgh, Manchester, Liverpool, Birmingham, Glasgow
 IE Dublin
-ES Barcelona, Madrid, Valencia, Sevilla, Málaga, Palma, Granada, Alicante, Bilbao, Las Palmas de Gran Canaria
+ES Barcelona, Madrid, Valencia, Sevilla, Málaga, Palma de Mallorca, Granada, Alicante, Bilbao, Las Palmas de Gran Canaria
 PT Lisbon, Porto, Faro
 IT Milan, Florence, Naples, Venice, Turin, Bologna, Verona, Palermo, Rimini, Bari, Catania
 DE Berlin, Munich, Hamburg, Frankfurt am Main, Köln, Dresden, Stuttgart, Düsseldorf
@@ -86,7 +86,7 @@ LV Riga
 LT Vilnius
 UA Kyiv, Lviv, Odesa
 MD Chisinau
-BY Minsk, Brest, Hrodna, Vitebsk, Homyel', Mahilyow
+BY Minsk, Brest, Hrodna, Vitebsk, Gomel, Mahilyow
 RU Moscow, Saint Petersburg, Kazan, Sochi, Kaliningrad, Yekaterinburg, Novosibirsk, Nizhniy Novgorod, Vladivostok, Irkutsk, Samara, Rostov-on-Don, Krasnodar, Krasnoyarsk, Ufa, Murmansk, Makhachkala, Volgograd, Yaroslavl, Suzdal, Pyatigorsk
 KZ Almaty, Astana, Shymkent, Aktau
 UZ Tashkent, Samarkand, Bukhara
@@ -101,7 +101,7 @@ QA Doha
 OM Muscat
 SA Riyadh, Jeddah
 BH Manama
-KW Al Aḩmadī
+KW Kuwait City
 JO Amman, Aqaba
 IL Tel Aviv, Jerusalem, Haifa
 LB Beirut

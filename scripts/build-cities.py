@@ -8,13 +8,14 @@ import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from base import CIS, EUROPE, ROOT, cities, km, norm, popular
+from base import CIS, EUROPE, RENAME, ROOT, cities, km, norm, popular
 
 TMP = ROOT / '.geo-cache/cities'; TMP.mkdir(parents=True, exist_ok=True)
 LANGS = ['ru', 'en', 'uk', 'be', 'kk', 'uz', 'tr', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'ar', 'zh', 'ja', 'ko', 'hi']
 AGENT = 'travel-app-dev/0.1 (testing)'
 RESORT = {'TR', 'GR', 'HR', 'ME', 'ES', 'IT', 'PT', 'TH', 'GE', 'AM', 'EG', 'AE', 'MV', 'LK', 'VN', 'CY', 'MT', 'CH', 'AT', 'FR', 'TN', 'MA', 'DO', 'CU', 'MU', 'SC', 'AL', 'BG', 'SI', 'ID', 'MY', 'KH', 'JO', 'IL', 'QA', 'OM', 'IS', 'NO', 'CR', 'PA'}
 CROWD = {'CN': 700, 'NG': 400, 'IN': 180, 'BR': 150, 'MX': 150, 'PH': 200, 'ID': 200, 'PK': 300, 'BD': 300, 'CD': 400, 'IR': 200}
+SURE = {x[2] for x in RENAME.values()}  # номера, проверенные вручную
 STORE = TMP / 'entities.json'
 
 
@@ -107,10 +108,13 @@ def main():
     def match(c):
         """Верный номер подтверждают координаты, иначе ищем то же название рядом."""
         w = by_wd.get(c[9])
-        if w and km((c[4], c[5]), (w[2], w[3])) < 30:
+        if c[9] in SURE:
+            return w
+        if w and w[5] == 'locality' and km((c[4], c[5]), (w[2], w[3])) < 30:
             return w
         best = [w for i in (-1, 0, 1) for j in (-1, 0, 1) for w in near.get((c[3], round(c[4]) + i, round(c[5]) + j), []) if km((c[4], c[5]), (w[2], w[3])) < 25 and norm(c[1]) and norm(c[1]) in {norm(w[6]), norm(w[7].get('en', ''))}]
-        return min(best, key=lambda w: (w[5] != 'locality', -w[4]), default=None)
+        best += [w] if w and km((c[4], c[5]), (w[2], w[3])) < 30 else []
+        return min(best, key=lambda w: (w[5] != 'locality', w[0] != c[9], -w[4]), default=None)
 
     hit = {c[0]: match(c) for c in rows}
     wd = lambda c: hit[c[0]][0] if hit[c[0]] else c[9]
@@ -122,6 +126,15 @@ def main():
         for i in range(0, len(todo), 50):
             have |= entities(todo[i:i + 50]); STORE.write_text(json.dumps(have, ensure_ascii=False))
             print('викиданные', i + 50, 'из', len(todo), flush=True)
+    # У популярного города нет подходящего снимка в Викиданных: берём снимок из статьи
+    if os.environ.get('ONLY') != 'file':
+        bare = {have[wd(c)]['wiki']: wd(c) for c in rows if str(c[0]) in top and have.get(wd(c)) and have[wd(c)].get('wiki') and all(BAD.search(p) for p in have[wd(c)]['photos'])}
+        for i in range(0, len(bare), 50):
+            r = api('en.wikipedia.org', action='query', prop='pageimages', piprop='name', pilimit='50', titles='|'.join(list(bare)[i:i + 50]))
+            for p in r['query']['pages']:
+                if p.get('pageimage') and p['title'] in bare:
+                    have[bare[p['title']]]['photos'].append(p['pageimage'].replace('_', ' '))
+        STORE.write_text(json.dumps(have, ensure_ascii=False))
     ok = lambda c, e: bool(e and e['at'] and km((c[4], c[5]), e['at']) < 45)
     out, taken = [], set()
     for c in rows:
