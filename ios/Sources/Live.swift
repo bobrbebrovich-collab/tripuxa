@@ -144,7 +144,7 @@ actor Sites {
         return nil
     }
     private static func read(_ url: URL, _ name: String) async -> Site? {
-        var r = URLRequest(url: url, timeoutInterval: 12)
+        var r = URLRequest(url: url, timeoutInterval: 8)
         r.setValue("text/html", forHTTPHeaderField: "accept")
         guard let (data, reply) = try? await URLSession.shared.data(for: r) else { return nil }
         guard (reply as? HTTPURLResponse)?.statusCode == 200 else { return Site() }
@@ -199,6 +199,8 @@ enum Shot { case own, site, street, sky, dish
         if let out, out.1 == .own || out.1 == .site || Net.shared.on { known[p.id] = out }
         return out
     }
+    /// Пока ищется настоящее фото, показываем вид с карты, чтобы не держать пустой квадрат.
+    static func quick(_ p: Poi) async -> UIImage? { p.isFood ? await Pictures.load("dish:" + p.dish, 900) : await view(p, sky: true)?.0 }
     static func good(_ i: UIImage) -> Bool { let w = i.size.width * i.scale, h = i.size.height * i.scale; return max(w, h) >= 420 && w / h < 2.8 && w / h > 0.5 && i.cgImage?.alphaInfo != .premultipliedLast }
     private static func view(_ p: Poi, sky: Bool) async -> (UIImage, Shot)? {
         let c = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), size = CGSize(width: 420, height: 300)
@@ -218,10 +220,19 @@ enum Shot { case own, site, street, sky, dish
 struct PlacePhoto: View {
     let poi: Poi
     @State private var found: UIImage?
+    @State private var early: UIImage?
+    @State private var empty = false
     var body: some View {
-        Color.fill.overlay { if let i = found ?? Shots.hit(poi.id)?.0 { Image(uiImage: i).resizable().scaledToFill().transition(.opacity) } else { ProgressView() } }
+        Color.fill.overlay { if let i = found ?? Shots.hit(poi.id)?.0 ?? early { Image(uiImage: i).resizable().scaledToFill().transition(.opacity) } else if empty { Image(systemName: poi.isFood ? "fork.knife" : "building.2").font(.title2).foregroundStyle(.secondary) } else { ProgressView() } }
             .clipped().accessibilityHidden(true)
-            .task(id: poi.id) { let r = await Shots.find(poi)?.0; withAnimation(.easeOut(duration: 0.2)) { found = r } }
+            .task(id: poi.id) { empty = false; let r = await Shots.find(poi)?.0; if Task.isCancelled { return }; withAnimation(.easeOut(duration: 0.2)) { found = r; empty = r == nil } }
+            .task(id: poi.id) {
+                early = nil
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled, found == nil, Shots.hit(poi.id) == nil else { return }
+                let r = await Shots.quick(poi)
+                if !Task.isCancelled, found == nil { withAnimation(.easeOut(duration: 0.2)) { early = r } }
+            }
     }
 }
 

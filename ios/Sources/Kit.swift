@@ -52,7 +52,7 @@ enum Pictures {
         if url.isFileURL { image = await Task.detached(priority: .userInitiated) { decode(url, size) }.value } else {
             let data: Data
             if let own = await Task.detached(priority: .userInitiated, operation: { Vault.get(name) }).value { data = own } else {
-                guard let (fresh, r) = try? await URLSession.shared.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+                guard let (fresh, r) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15)), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
                 data = fresh
                 Task.detached(priority: .utility) { Vault.put(name, fresh) }
             }
@@ -216,4 +216,4 @@ struct SheetPage<Content: View, Foot: View>: View {
 extension SheetPage where Foot == EmptyView { init(title: String, tall: Bool = false, @ViewBuilder content: () -> Content) { self.init(title: title, tall: tall, content: content, foot: { EmptyView() }) } }
 extension View { func screen(_ title: String, large: Bool = false) -> some View { navigationTitle(title).navigationBarTitleDisplayMode(large ? .large : .inline) } }
 
-let CURRENCIES = ["RUB", "USD", "EUR", "KZT", "UZS", "BYN", "GEL", "AMD", "TRY", "AED", "GBP"]
+let CURRENCIES = ["RUB", "USD", "EUR", "KZT", "UZS", "BYN", "GEL", "AMD", "TRY", "AED", "GBP", "UAH", "PLN", "CZK", "CHF", "ILS", "KGS", "AZN", "MDL", "CNY", "JPY", "KRW", "THB", "INR", "CAD", "AUD", "SEK", "NOK"]

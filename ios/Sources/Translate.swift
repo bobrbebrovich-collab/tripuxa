@@ -176,7 +176,7 @@ struct TranslateView: View {
             }
         }
         .background(Color.page).interpreter(it).screen(tr("Переводчик", "Translator"))
-        .onAppear { mine = app.lang; if place == nil { place = app.currentTrip?.place ?? app.nextTrip?.place }; if let l = langOf(place?.cc), l != mine { other = l } else { other = mine == "en" ? "ru" : "en" } }
+        .onAppear { let own = String(Locale.preferredLanguages.first?.prefix(2) ?? "en"); mine = app.lang == "en" && own != "ru" && LANGS.contains(own) ? own : app.lang; if place == nil { place = app.currentTrip?.place ?? app.nextTrip?.place }; if let l = langOf(place?.cc), l != mine { other = l } else { other = mine == "en" ? "ru" : "en" } }
         .tour("photo") { mode = 2 }.tour("words") { mode = 1 }
     }
     private func lang(_ code: Binding<String>) -> some View {

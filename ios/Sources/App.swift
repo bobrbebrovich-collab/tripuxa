@@ -123,7 +123,9 @@ struct ToastView: View {
     init() {
         let d = UserDefaults.standard, ru = Locale.preferredLanguages.first?.hasPrefix("ru") ?? true
         lang = d.string(forKey: "lang") ?? (ru ? "ru" : "en")
-        currency = d.string(forKey: "currency") ?? (ru ? "RUB" : "USD")
+        // Валюта берётся из региона телефона, поменять её можно в профиле
+        let own = Locale.current.currency?.identifier ?? ""
+        currency = d.string(forKey: "currency") ?? (CURRENCIES.contains(own) ? own : ru ? "RUB" : "USD")
         theme = d.string(forKey: "theme") ?? "auto"
         home = d.data(forKey: "home").flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
         quotes = Self.read("quotes") ?? [:]

@@ -11,7 +11,7 @@ shot() { # экран тема угол
   local name="$1-$2${3:+-$3}" t=0
   xcrun simctl terminate "$ID" app.tripuxa 2>/dev/null
   SIMCTL_CHILD_TOUR="$1" SIMCTL_CHILD_THEME="$2" SIMCTL_CHILD_ANGLE="${3:-}" xcrun simctl launch "$ID" app.tripuxa >/dev/null
-  sleep "${WAIT:-13}"
+  sleep "${WAIT:-18}"
   xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/$name.jpg" 2>/dev/null
   xcrun simctl spawn "$ID" launchctl list > /tmp/apps.txt
   if grep -q app.tripuxa /tmp/apps.txt; then echo "$name: работает"; else echo "$name: УПАЛО"; FAIL=1; fi
