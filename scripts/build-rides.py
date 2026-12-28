@@ -63,7 +63,10 @@ def date(t):
 def brand(n):
     """Имя перевозчика так, как его знают люди."""
     n = re.sub(r'-(eu|tr|gb)$', '', n.strip())
-    return {'SNCF VOYAGEURS': 'SNCF', 'RENFE OPERADORA': 'Renfe', 'RENFE VIAJEROS': 'Renfe', 'DB Fernverkehr AG': 'Deutsche Bahn', 'AS Lux Express Estonia': 'Lux Express', 'ELRON': 'Elron'}.get(n, n)
+    return {'SNCF VOYAGEURS': 'SNCF', 'RENFE OPERADORA': 'Renfe', 'RENFE VIAJEROS': 'Renfe', 'DB Fernverkehr AG': 'Deutsche Bahn', 'OCEdefault': 'SNCF', 'EUROSTAR': 'Eurostar', 'Amtrak Chartered Vehicle': 'Amtrak', 'Flixtrain': 'FlixTrain', 'Dänische Staatsbahnen': 'DSB', 'MAV': 'MÁV', 'HZZP': 'HŽ', 'HŽ Putnicki prijevoz': 'HŽ', 'Ceske Drahy': 'České dráhy', 'LEO Express': 'Leo Express', 'Nederlandse Spoorwegen': 'NS', 'BahnTouristikExpress': 'BTE', '800640 SÜWEX': 'SÜWEX', 'AS Lux Express Estonia': 'Lux Express', 'ELRON': 'Elron'}.get(n, n)
+
+# Немецкое расписание ставит всем поездам адрес bahn.de. У этих перевозчиков билеты продаются на своём сайте
+SITE = {'SNCF': 'https://www.sncf-connect.com', 'Eurostar': 'https://www.eurostar.com', 'ÖBB': 'https://www.oebb.at', 'WESTbahn': 'https://westbahn.at', 'SBB': 'https://www.sbb.ch', 'European Sleeper': 'https://www.europeansleeper.eu', 'FlixTrain': 'https://shop.flixbus.com', 'DSB': 'https://www.dsb.dk', 'NS': 'https://www.nsinternational.com', 'Leo Express': 'https://www.leoexpress.com', 'Trenitalia': 'https://www.trenitalia.com', 'České dráhy': 'https://www.cd.cz', 'ZSSK': 'https://www.zssk.sk', 'MÁV': 'https://jegy.mav.hu', 'HŽ': 'https://www.hzpp.hr'}
 
 def sec(t):
     h, m, s = t.strip().split(':'); return int(h) * 3600 + int(m) * 60 + int(s or 0)
@@ -141,9 +144,21 @@ def main():
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as p:
         for name, found, links in p.map(read, names, [start] * len(names)):
             if found is None: bad.append(name); print(name, 'не скачалось'); continue
-            print(f'{name}: направлений {len(found)}, рейсов {sum(map(len, found.values()))}', flush=True); urls.update(links)
+            print(f'{name}: направлений {len(found)}, рейсов {sum(map(len, found.values()))}', flush=True); urls.update({w: SITE.get(w, u) for w, u in links.items()})
             for (a, b), v in found.items(): every[a][b].update({k: m for k, m in v.items() if m})
     if len(bad) > len(names) / 3: sys.exit('слишком много источников не ответило: ' + ', '.join(bad))
+    # Один рейс бывает сразу в двух расписаниях: перевозчика и соседней страны. Дни, которые уже есть, второй раз не пишем
+    twins = 0
+    for to in every.values():
+        for v in to.values():
+            taken = {}
+            for key in sorted(v, key=lambda k: urls[k[3]] == 'https://www.bahn.de' and k[3] != 'Deutsche Bahn'):
+                t, far, land, w = key[:4]; k = (t, land, w.lower())
+                old = next((x for x in taken.get(k, ()) if abs(x[0] - far) <= 5), None)
+                if old is None: taken.setdefault(k, []).append([far, v[key]]); continue
+                rest = v[key] & ~old[1]; twins += rest != v[key]; old[1] |= rest; v[key] = rest
+            for key in [k for k, m in v.items() if not m]: del v[key]
+    print('повторов убрано', twins)
     total = 0
     for a, to in every.items():
         who, stops, masks = {}, {}, {}
