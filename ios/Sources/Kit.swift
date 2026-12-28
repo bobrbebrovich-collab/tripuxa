@@ -3,9 +3,9 @@ import ImageIO
 
 extension Color {
     static let accent = Color(light: 0x0077C2, dark: 0x43CDFB)
-    static let page = Color(light: 0xF3F6F8, dark: 0x0B1115)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x151D23)
-    static let fill = Color(light: 0xE8EDF1, dark: 0x212C34)
+    static let page = Color(light: 0xF3F6F8, dark: 0x000000)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let fill = Color(light: 0xE8EDF1, dark: 0x2C2C2E)
     static let good = Color(light: 0x14804A, dark: 0x4FD08D)
     static let bad = Color(light: 0xCF2E3A, dark: 0xFF7079)
     static let onAccent = Color(light: 0xFFFFFF, dark: 0x04202C)
@@ -26,8 +26,19 @@ enum Pictures {
         cache.setObject(image, forKey: "obj:\(name)@0" as NSString, cost: Int(image.size.width * image.size.height * 4))
         return image
     }
+    /// Детали банковской карты: глобус, иней и сосульки.
+    static func art(_ name: String) -> UIImage? {
+        if let hit = cached("art:" + name, 0) { return hit }
+        guard let image = Bundle.main.url(forResource: name, withExtension: "png").flatMap({ decode($0, 1020) }) else { return nil }
+        cache.setObject(image, forKey: "art:\(name)@0" as NSString, cost: Int(image.size.width * image.size.height * 4))
+        return image
+    }
     /// Фото города лежит в приложении, фото места в макете тоже, остальное приходит из сети.
     static func url(_ name: String) -> URL? {
+        if name.hasPrefix("dish:") {
+            let n = String(name.dropFirst(5)), own = [n, n.dropLast() + "0", n.dropLast() + "1"].lazy.compactMap { Bundle.main.url(forResource: $0, withExtension: "webp", subdirectory: "dish") }.first
+            return own ?? DISHES[String(n.dropLast(2))].flatMap { URL(string: "https://commons.wikimedia.org/wiki/Special:FilePath/\(API.escape($0[n.hasSuffix("1") ? 1 : 0]))?width=960") }
+        }
         if name.hasPrefix("photo:") { return Bundle.main.url(forResource: String(name.dropFirst(6)), withExtension: nil, subdirectory: "photos") }
         if name.hasPrefix("http") { return URL(string: name) }
         if name.hasPrefix("/") { return API.server.flatMap { URL(string: $0.absoluteString + name) } }
@@ -51,6 +62,8 @@ enum Pictures {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }
+/// Снимки, которых нет в приложении: берутся с Wikimedia Commons, когда понадобятся.
+private let DISHES = ["japanese": ["Tempura_01.jpg", "Bento_box_from_a_grocery_store.jpg"], "fish": ["Fish_stuffed_with_Thai_herbs.jpg", "Fish_stuffed_with_Thai_herbs.jpg"], "khachapuri": ["Old_Tbilisi,_Georgian_khachapuri,_Georgia.jpg", "Khinkali,_Restaurant_Aragvi.jpg"], "table": ["Barbieri_-_ViaSophia25668.jpg", "Barbieri_-_ViaSophia25668.jpg"], "beer": ["Bitburger_Glass.JPG", "Bitburger_Glass.JPG"], "cocktail": ["15-09-26-RalfR-WLC-0084.jpg", "15-09-26-RalfR-WLC-0072.jpg"], "nasi": ["Nasi_Goreng_Kampung_(11967588375).jpg", "Sate_Udang.JPG"], "khorovats": ["Barbecue_Armenian.jpg", "Shashlik.jpg"]]
 struct Photo: View {
     let name: String?
     var size = 700
@@ -111,15 +124,13 @@ struct RowButton: View {
     let action: () -> Void
     var body: some View { Button(action: action) { Row(icon: icon, label: label, sub: sub, value: value, chevron: chevron, tint: tint) }.buttonStyle(Press(scale: 0.99)) }
 }
-struct LinkRow: View { let link: Partner; var body: some View { if let url = URL(string: link.url) { Link(destination: url) { HStack { Text(link.name).foregroundStyle(Color.primary); Spacer(); Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary) }.padding(.horizontal, 16).frame(minHeight: 52).contentShape(Rectangle()) } } } }
+struct LinkRow: View { let link: Partner; var body: some View { if let url = URL(string: link.url) { RowButton(label: link.name) { InApp.open(url) } } } }
 struct Partners: View {
     let title: String, links: [Partner]
     var body: some View { VStack(alignment: .leading, spacing: 10) { Heading(title); Group2 { ForEach(links, id: \.self) { l in LinkRow(link: l); if l != links.last { Rule() } } } } }
 }
 struct Heading: View { let text: String; init(_ text: String) { self.text = text }; var body: some View { Text(text).font(.title3.bold()).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader) } }
 struct Note: View { let text: String; init(_ text: String) { self.text = text }; var body: some View { Text(text).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) } }
-/// Подпись макета: появляется везде, где цены или варианты вымышлены.
-struct DemoNote: View { var body: some View { if !API.live { Note(tr("Макет: цены, рейсы и отели вымышлены.", "Mock-up: prices, flights and hotels are invented.")) } } }
 
 /// Главная кнопка: сама показывает ожидание и сообщает об ошибке.
 struct BigButton: View {

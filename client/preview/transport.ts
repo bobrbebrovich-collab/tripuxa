@@ -9,12 +9,12 @@ import { addDays, lang, parseDay, todayIso, tx } from '../src/i18n.ts'
 import { getPrefs } from '../src/prefs.ts'
 
 type Dest = { place: Place; country: { ru: string; en: string }; tags: string[]; months: number[]; line: { ru: string; en: string }; tier: number; highlights: { name: { ru: string; en: string }; lat: number; lon: number; kind: string }[] }
-const dests = raw.destinations as unknown as Dest[], countries = raw.countries as Record<string, { ru: string; en: string }>
+export const dests = raw.destinations as unknown as Dest[], countries = raw.countries as Record<string, { ru: string; en: string }>
 const cities = (raw.cities as [string, string, string, string, number, number, string][]).map(([id, ru, en, cc, lat, lon, iata]): Place => ({ id, name: { ru, en }, cc, lat, lon, iata, tz: '', wd: '', pop: 0 }))
 const all = [...dests.map((d) => d.place), ...cities]
-const placeOf = (id: string) => all.find((p) => p.id === id)!
+export const placeOf = (id: string) => all.find((p) => p.id === id)!
 const destOf = (id: string) => dests.find((d) => d.place.id === id)
-const FX: Record<string, number> = { USD: 1, EUR: 0.9, RUB: 90, KZT: 500, UZS: 12600, BYN: 3.2, GEL: 2.7, AMD: 390, TRY: 40, AED: 3.67, GBP: 0.78 }
+export const FX: Record<string, number> = { USD: 1, EUR: 0.9, RUB: 90, KZT: 500, UZS: 12600, BYN: 3.2, GEL: 2.7, AMD: 390, TRY: 40, AED: 3.67, GBP: 0.78 }
 const cur = () => getPrefs().currency
 const price = (usd: number) => { const v = usd * (FX[cur()] ?? 1), step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 2); return Math.round(v / step) * step }
 const uid = () => crypto.randomUUID()
@@ -73,7 +73,7 @@ function first(): Store {
   const ist = destOf('istanbul')!, start = addDays(todayIso(), 12), hl = ist.highlights
   const at = (i: number, day: number, time: string, cost?: number) => item({ kind: hl[i].kind === 'food' ? 'food' : 'sight', title: hl[i].name.ru, lat: hl[i].lat, lon: hl[i].lon, day, time, cost: cost ?? null })
   const p = ist.place
-  return { me: null, favs: [], wallet: fakeWallet(), trips: [{
+  return { me: null, favs: [], wallet: fakeWallet(), trips: (globalThis as { nativeFile?: unknown }).nativeFile ? [] : [{
     id: 'demo', title: 'Стамбул', place: { id: p.id, name: p.name, cc: p.cc, lat: p.lat, lon: p.lon, iata: p.iata, photo: p.photo }, origin: null, start_date: start, end_date: addDays(start, 4), travelers: 2, budget: price(1600), currency: cur(), notes: '', share_token: null,
     items: [item({ kind: 'flight', title: 'Москва – Стамбул', day: 0, time: '07:25', cost: price(420), booked: true, booking_code: 'DEMO42' }), item({ kind: 'stay', title: 'Отель у Галаты (пример)', day: 0, time: '14:00', cost: price(380), booked: true, booking_code: 'DEMO7' }), at(5, 0, '17:00', price(30)), at(0, 1, '10:00', price(25)), at(2, 1, '12:00', price(20)), at(8, 1, '14:00'), at(4, 1, '16:00'), at(1, 2, '10:00', price(35)), at(3, 2, '14:30'), at(6, 3, '11:00', price(30)), at(7, 3, '15:30')],
   }] }

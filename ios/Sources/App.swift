@@ -10,7 +10,8 @@ enum Tab: Hashable { case home, trips, wallet, profile }
 /// Экраны, которые открываются поверх вкладки.
 enum Route: Hashable {
     case place(String), flights(Place?), flightResults(FlightQuery), stays(Place?), stayResults(StayQuery)
-    case explore(Place?, String), transport(Place?), planner(Place?), trip(String), favorites, about
+    case explore(Place?, String), transport(Place?, String?), planner(Place?), trip(String), favorites, about
+    case poi(Poi, Place), stay(Stay, StayQuery), way(String, [Spot]), phrases(Place)
 }
 
 struct Root: View {
@@ -26,6 +27,7 @@ struct Root: View {
         .id(app.lang)
         .tint(.accent)
         .environment(\.locale, locale)
+        .environment(\.openURL, OpenURLAction { url in if url.scheme?.hasPrefix("http") == true { InApp.open(url); return .handled }; return .systemAction })
         .preferredColorScheme(app.theme == "light" ? .light : app.theme == "dark" ? .dark : nil)
         .overlay(alignment: .bottom) { ToastView() }
         .task { await app.start() }
@@ -45,11 +47,15 @@ struct Stack<Content: View>: View {
                 case .stays(let place): StaysView(place: place)
                 case .stayResults(let q): StayResultsView(query: q)
                 case .explore(let place, let kind): ExploreView(place: place, kind: kind)
-                case .transport(let place): TransportView(place: place)
+                case .transport(let place, let trip): TransportView(place: place, trip: trip)
                 case .planner(let place): PlannerView(place: place)
                 case .trip(let id): TripView(id: id)
                 case .favorites: FavoritesView()
                 case .about: AboutView()
+                case .poi(let poi, let place): SightPage(poi: poi, place: place)
+                case .stay(let stay, let q): StayPage(stay: stay, query: q)
+                case .way(let title, let spots): WayView(title: title, spots: spots)
+                case .phrases(let place): PhrasesView(place: place)
                 }
             }
         }
@@ -99,6 +105,13 @@ struct ToastView: View {
     var start = Calendar.current.date(byAdding: .day, value: 21, to: .now)!
     var end = Calendar.current.date(byAdding: .day, value: 26, to: .now)!
     var people = 2
+    // Что человек выбрал сам: места, еда и жильё одного города
+    var picked: [Poi] = []
+    var pickedPlace: Place?
+    // Цены, которые человек увидел у партнёров, и его отзывы
+    var quotes: [String: [String: Quote]] { didSet { store("quotes", quotes) } }
+    var reviews: [String: Review] { didSet { store("reviews", reviews) } }
+    var realRates = API.live
 
     var lang: String { didSet { save("lang", lang); Prefs.lang = lang } }
     var currency: String { didSet { save("currency", currency); Prefs.currency = currency } }
@@ -111,9 +124,13 @@ struct ToastView: View {
         currency = d.string(forKey: "currency") ?? (ru ? "RUB" : "USD")
         theme = d.string(forKey: "theme") ?? "auto"
         home = d.data(forKey: "home").flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
+        quotes = Self.read("quotes") ?? [:]
+        reviews = Self.read("reviews") ?? [:]
         Prefs.lang = lang
         Prefs.currency = currency
     }
+    private static func read<T: Decodable>(_ key: String) -> T? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+    private func store(_ key: String, _ value: some Encodable) { UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key) }
     private func save(_ key: String, _ value: String) { UserDefaults.standard.set(value, forKey: key) }
 
     func start() async {
@@ -122,6 +139,7 @@ struct ToastView: View {
         #endif
         await loadHome()
         await loadTrips()
+        if !API.live, let fresh = await Live.rates() { Demo.shared.setRates(fresh); realRates = true }
         await loadWallet()
         favorites = (try? await API.get("/favorites", as: FavoriteList.self))?.favorites ?? []
         rates = (try? await API.get("/rates", as: RateList.self))?.rates ?? [:]
@@ -152,6 +170,29 @@ struct ToastView: View {
 
     var nextTrip: Trip? { let d = Day.today; return trips.first { $0.start_date != nil && ($0.end_date ?? $0.start_date!) >= d } ?? trips.first { $0.start_date == nil } }
     var currentTrip: Trip? { let d = Day.today; return trips.first { ($0.start_date ?? "9") <= d && d <= ($0.end_date ?? "") } }
+
+    func toggle(_ p: Poi, _ place: Place) {
+        Haptic.tap()
+        if pickedPlace?.id != place.id { picked = []; pickedPlace = place }
+        if let i = picked.firstIndex(of: p) { picked.remove(at: i) } else { if p.kind == "hotels" { picked.removeAll { $0.kind == "hotels" } }; picked.append(p) }
+    }
+    /// Откуда считать дорогу: от жилья в поездке, иначе от центра города.
+    func base(_ place: Place) -> Spot {
+        let home = trips.filter { $0.place.id == place.id && ($0.end_date ?? "9") >= Day.today }.flatMap { $0.items ?? [] }.first { $0.kind == "stay" && $0.lat != nil }
+        if let home, let lat = home.lat, let lon = home.lon { return Spot(name: home.title, lat: lat, lon: lon) }
+        return Spot(name: tr("Центр города", "City centre"), lat: place.lat, lon: place.lon)
+    }
+    /// Ставит билет, жильё или транспорт в поездку вместо прежнего.
+    func put(_ item: JSON, in trip: String) async throws {
+        let now = try await API.get("/trips/\(trip)", as: TripBox.self).trip, kind = item["kind"] as? String ?? ""
+        if let old = now.items?.first(where: { $0.kind == kind }) {
+            var body = item
+            if body["cost"] == nil { body["cost"] = NSNull() }
+            body["booked"] = false
+            _ = try await API.call("PATCH", "/trips/\(trip)/items/\(old.id)", body, as: TripBox.self)
+        } else { _ = try await API.call("POST", "/trips/\(trip)/items", ["items": [item]], as: TripBox.self) }
+        await loadTrips()
+    }
 
     @discardableResult func createTrip(place: Place, title: String? = nil, start: String?, end: String?, people: Int, budget: Double? = nil, items: [JSON] = []) async throws -> Trip {
         let body: JSON = ["title": title ?? place.name.s, "place": place.ref, "start_date": start.orNull, "end_date": end.orNull, "travelers": people, "budget": budget.orNull, "currency": currency, "items": items]

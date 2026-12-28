@@ -3,41 +3,66 @@ import SwiftUI
 
 /// Только в сборке для симулятора: открывает нужный экран, чтобы снять его. На телефон этот код не попадает.
 @MainActor enum Tour {
-    static var angle: Double? { ProcessInfo.processInfo.environment["ANGLE"].flatMap(Double.init) }
+    static let env = ProcessInfo.processInfo.environment
+    static var angle: Double? { env["ANGLE"].flatMap(Double.init) }
     static func run(_ app: AppModel) {
-        let env = ProcessInfo.processInfo.environment
         if let theme = env["THEME"] { app.theme = theme }
         app.lang = env["LANGUAGE_CODE"] ?? "ru"
         app.currency = "RUB"
-        UIView.setAnimationsEnabled(false)
         Task {
             await app.loadHome()
+            await app.loadTrips()
             guard let to = (app.destinations.first { $0.id == "istanbul" } ?? app.destinations.first)?.place else { return }
             let moscow = try? await API.get("/search?q=%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0", as: HitList.self).hits.compactMap(\.place).first { !($0.iata ?? "").isEmpty }
             if let moscow { app.home = moscow }
-            let a = Day.add(Day.today, 21), b = Day.add(Day.today, 26)
-            switch env["TOUR"] {
+            let trip: Trip
+            if let t = app.trips.first { trip = t } else {
+                app.start = Day.date(Day.add(Day.today, 21))
+                guard let t = try? await app.assemble(place: to, days: 4, pace: 1, level: 1, tickets: true, stay: true, move: .transit, picks: [], fill: true) else { return }
+                trip = t
+            }
+            let stays = trip.stays(), name = env["TOUR"] ?? "", q = trip.tickets(from: app.home ?? to)
+            // Цены только для снимка экрана
+            app.quotes[q.key] = ["Aviasales": Quote(price: 38_400, currency: "RUB", at: .now), "KAYAK": Quote(price: 41_250, currency: "RUB", at: .now)]
+            func poi(_ kind: String, _ test: (Poi) -> Bool) async -> Poi? { (try? await Live.pois(to, kind))?.first(where: test) }
+            switch name {
             case "place": app.homePath = [.place(to.id)]
             case "flights": app.homePath = [.flights(to)]
-            case "tickets": app.homePath = [.flightResults(FlightQuery(from: app.home ?? to, to: to, depart: a, back: b, people: 2))]
-            case "stays": app.homePath = [.stayResults(StayQuery(place: to, checkin: a, checkout: b, people: 2))]
-            case "food", "dish", "build": app.homePath = [.explore(to, "food")]
+            case "tickets": app.homePath = [.flightResults(q)]
+            case "train": app.homePath = [.flightResults(trip.tickets(from: app.home ?? to, ride: .train))]
+            case "stays": app.homePath = [.stayResults(stays)]
+            case "hotel": if let s = try? await stays.load("RUB").stays.first(where: { $0.website != nil }) { app.homePath = [.stay(s, stays)] }
+            case "food", "map": app.homePath = [.explore(to, "food")]
+            case "picked": for p in (try? await Live.pois(to, "food"))?.prefix(3) ?? [] { app.toggle(p, to) }; app.homePath = [.explore(to, "food")]
             case "sights": app.homePath = [.explore(to, "sights")]
-            case "transport": app.homePath = [.transport(to)]
-            case "planner": app.homePath = [.planner(to)]
+            case "dish", "review": if let p = await poi("food", { $0.website != nil && $0.dishKey != "table" }) { app.homePath = [.poi(p, to)] }
+            case "sight": if let p = await poi("sights", { $0.wd != nil && $0.photo != nil }) { app.homePath = [.poi(p, to)] }
+            case "way": if let p = await poi("sights", { ($0.km ?? 0) > 1 }) { app.homePath = [.way(p.name, [app.base(to), p.spot])] }
+            case "phrases": app.homePath = [.phrases(to)]
+            case "transport": app.homePath = [.transport(to, nil)]
+            case "taxi": app.homePath = [.transport(to, trip.id)]
+            case "planner": for p in (try? await Live.pois(to, "sights"))?.prefix(3) ?? [] { app.toggle(p, to) }; app.homePath = [.planner(to)]
             case "trips": app.tab = .trips
-            case "trip", "item": app.openTrip("demo")
-            case "wallet", "pay", "topup", "swap", "op": app.tab = .wallet
+            case "trip", "trip2", "trip3", "item": app.openTrip(trip.id)
+            case "wallet", "frozen", "pay", "topup", "swap", "op": app.tab = .wallet
             case "profile": app.tab = .profile
+            case "about": app.homePath = [.about]
             default: break
             }
+            // Нижняя часть длинных экранов
+            if let far = ["trip2": 900.0, "trip3": 2600, "review": 1500, "train": 0][name] { try? await Task.sleep(for: .seconds(7)); scroll(far) }
         }
+    }
+    private static func scroll(_ y: Double) {
+        func find(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? v.subviews.flatMap(find) }
+        let all = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).flatMap(find).filter { $0.window != nil && $0.bounds.height > 500 }
+        if let s = all.max(by: { $0.contentSize.height < $1.contentSize.height }) { s.setContentOffset(CGPoint(x: 0, y: min(y, max(0, s.contentSize.height - s.bounds.height + 80))), animated: false) }
     }
 }
 extension View {
     /// Открывает шторку экрана, если снимаем именно её.
     func tour(_ name: String, _ run: @escaping @MainActor () async -> Void) -> some View {
-        task { guard ProcessInfo.processInfo.environment["TOUR"] == name else { return }; try? await Task.sleep(for: .seconds(4)); await run() }
+        task { guard Tour.env["TOUR"] == name else { return }; try? await Task.sleep(for: .seconds(4)); await run() }
     }
 }
 #else

@@ -7,8 +7,8 @@
 <key>CFBundleExecutable</key><string>Tripuxa</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.2</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>CFBundleDevelopmentRegion</key><string>ru</string>
 <key>CFBundleLocalizations</key><array><string>ru</string><string>en</string></array>
 <key>LSRequiresIPhoneOS</key><true/>
@@ -19,5 +19,6 @@
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 <key>CADisableMinimumFrameDurationOnPhone</key><true/>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
+<key>NSLocationWhenInUseUsageDescription</key><string>Чтобы показать дорогу от вас до места. / To show the way from where you are.</string>
 <key>TripuxaServer</key><string></string>
 </dict></plist>

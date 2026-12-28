@@ -18,7 +18,7 @@ function apply() {
   root.lang = prefs.lang
   if (prefs.theme === 'auto') { if (import.meta.env.VITE_PREVIEW !== '1') delete root.dataset.theme }
   else root.dataset.theme = prefs.theme
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDark() ? '#0b1115' : '#f3f6f8')
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDark() ? '#000000' : '#f3f6f8')
 }
 export function isDark(): boolean {
   // Витрина дизайна открывается внутри другой страницы, и тему там может задать она.

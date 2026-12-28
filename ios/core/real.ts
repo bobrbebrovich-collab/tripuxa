@@ -1,0 +1,56 @@
+/**
+ * Данные приложения без сервера. Места, отели, станции и прокат настоящие: база проекта (Overture, OpenStreetMap, Wikidata).
+ * Цен билетов и жилья здесь нет: их знает только партнёр, поэтому приложение открывает его страницу на выбранные даты.
+ */
+import raw from '../../client/preview/data.json'
+import { FX, dests, placeOf, send as fake } from '../../client/preview/transport.ts'
+import { flightLinks, stayLinks, carLinks } from '../../server/providers/links.ts'
+import { autoPlan } from '../../server/planner.ts'
+import { prefs } from './prefs.ts'
+
+type Row = { id: string; name: string; names?: { ru?: string; en?: string }; sort: string; lat: number; lon: number; km: number; address?: string; photo?: string; photoPage?: string; website?: string; phone?: string; cuisine?: string[]; wd?: string; fame: number; amenities?: string[]; stars?: number; hours?: string }
+type City = Record<'sights' | 'nature' | 'food' | 'cafe' | 'bar' | 'shopping' | 'hotels' | 'rental' | 'stations', Row[]>
+const cache = new Map<string, City | null>()
+function city(id: string): City | null {
+  if (!cache.has(id)) { const t = (globalThis as any).nativeFile?.(id); cache.set(id, t ? JSON.parse(t) : null) }
+  return cache.get(id)!
+}
+const poi = (r: Row, kind: string) => ({ ...r, names: undefined, name: r.names?.[prefs.lang] || r.names?.en || r.name, nameLocal: r.name, kind, address: r.address ?? '', amenities: r.amenities ?? [] })
+const list = (id: string, kind: keyof City) => (city(id)?.[kind] ?? []).map((r) => poi(r, kind))
+const pax = (q: URLSearchParams) => Number(q.get('adults') ?? 1) || 1
+/** Партнёры понимают название города по-английски. */
+const cityName = (id: string) => placeOf(id)?.name.en ?? id
+
+function handle(method: string, path: string, body: any): unknown {
+  const [p, qs = ''] = path.split('?'), q = new URLSearchParams(qs), [a, id] = p.split('/').filter(Boolean)
+  if (a === 'pois') return { items: list(q.get('place')!, q.get('kind') as keyof City), at: '2026-12-16', source: 'tripuxa' }
+  if (a === 'stays') {
+    const s = { checkin: q.get('checkin')!, checkout: q.get('checkout')!, adults: pax(q), children: [], rooms: 1 }, place = q.get('place')!
+    return { configured: false, source: 'osm', links: stayLinks(cityName(place), s, prefs.lang), stays: list(place, 'hotels').map((h) => ({ ...h, type: h.sort, total: null, currency: prefs.currency, links: stayLinks(`${h.nameLocal}, ${cityName(place)}`, s, prefs.lang, true) })) }
+  }
+  if (a === 'flights') {
+    if (id === 'cheapest') return { directions: [] }
+    if (id === 'calendar') return { days: {} }
+    return { configured: false, exact: true, offers: [], links: flightLinks({ from: q.get('from')!, to: q.get('to')!, depart: q.get('depart')!, ret: q.get('ret') ?? undefined, adults: pax(q), children: 0, infants: 0, business: false }, prefs.lang) }
+  }
+  if (a === 'transport' && id === 'local') return { lines: [], stations: list(q.get('place')!, 'stations'), offices: list(q.get('place')!, 'rental') }
+  if (a === 'transport' && id === 'cars') return { links: carLinks(cityName(q.get('place')!), q.get('from')!, q.get('to')!, prefs.lang), offices: list(q.get('place')!, 'rental') }
+  if (a === 'plan' && method === 'POST') {
+    const place = placeOf(body.place), sights = list(body.place, 'sights'), nature = list(body.place, 'nature'), need = body.days * (body.pace + 2)
+    // Сначала места с фотографией: про них точно известно, что это достопримечательность
+    const good = [...sights, ...(sights.length < need ? nature : [])].sort((x, y) => Number(!!y.photo) - Number(!!x.photo) || y.fame - x.fame)
+    const days = autoPlan({ sights: good, food: list(body.place, 'food') } as any, { days: body.days, pace: body.pace, lang: prefs.lang, place } as any)
+    const tier = dests.find((d) => d.place.id === body.place)?.tier ?? 2, usd = (raw.daily as unknown as Record<string, number[]>)[tier][body.level], v = usd * (FX[prefs.currency] ?? 1), step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1)
+    const perDay = Math.round(v / step) * step, total = perDay * body.days * body.travelers
+    return { limited: false, plan: { engine: 'auto', summary: '', days, estimate: { currency: prefs.currency, perDay, total, parts: [['stay', 0.45], ['food', 0.3], ['local', 0.25]].map(([key, s]) => ({ key, amount: Math.round(total * (s as number)) })) } } }
+  }
+  return undefined
+}
+export async function send(method: string, path: string, body?: unknown) {
+  // В старых версиях была поездка-пример с выдуманными ценами
+  if (method === 'GET' && path === '/trips' && ((await fake('GET', path)).data as any)?.trips?.some((t: any) => t.id === 'demo')) await fake('DELETE', '/trips/demo')
+  const data = handle(method, path, body)
+  return data === undefined ? fake(method, path, body) : { status: 200, data }
+}
+/** Настоящие курсы приходят из приложения и заменяют примерные. */
+export const setRates = (json: string) => { const r = JSON.parse(json); if (r?.USD) Object.assign(FX, r) }

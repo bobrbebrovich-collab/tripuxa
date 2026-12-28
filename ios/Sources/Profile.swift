@@ -10,7 +10,7 @@ struct ProfileView: View {
             if API.live {
                 if let email = app.me?.email { Group2 { Row(icon: "person.crop.circle", label: app.me!.name.isEmpty ? email : app.me!.name, sub: app.me!.name.isEmpty ? nil : email); Rule(); RowButton(label: tr("Выйти", "Sign out"), chevron: false) { Task { do { _ = try await API.call("POST", "/auth/logout", [:], as: Done.self); app.me = nil; await app.loadTrips(); await app.loadWallet() } catch { app.say(error) } } } } }
                 else { BigButton(title: tr("Войти или создать аккаунт", "Sign in or create an account")) { auth = true } }
-            } else { VStack(alignment: .leading, spacing: 6) { Text(tr("Это макет приложения", "This is a mock-up")).font(.headline); Text(tr("Всё сохраняется только на этом телефоне. Аккаунты и настоящие цены появятся, когда сайт Tripuxa выйдет в интернет.", "Everything is stored on this phone only. Accounts and real prices arrive once the Tripuxa site is online.")).font(.subheadline).foregroundStyle(.secondary) }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous)) }
+            }
             Group2 { RowButton(icon: "heart", label: tr("Избранное", "Favourites"), value: app.favorites.isEmpty ? "" : "\(app.favorites.count)") { app.open(.favorites) } }
             Group2 {
                 RowButton(icon: "airplane.departure", label: tr("Город вылета", "Home city"), value: app.home?.name.s ?? tr("Не выбран", "Not set")) { pick = true }; Rule()
@@ -58,13 +58,19 @@ struct FavoritesView: View {
         }.screen(tr("Избранное", "Favourites"))
     }
 }
+private struct Credit: Decodable { let page: String; let title: String; let author: String; let license: String }
 struct AboutView: View {
-    private let sources = [("OpenStreetMap", "https://www.openstreetmap.org/copyright"), ("Overture Maps Foundation", "https://overturemaps.org"), ("Wikimedia Commons", "https://commons.wikimedia.org"), ("Fluent Emoji, Microsoft", "https://github.com/microsoft/fluentui-emoji")]
+    @State private var credits = false
+    private let sources = [("OpenStreetMap", "https://www.openstreetmap.org/copyright"), ("Overture Maps Foundation", "https://overturemaps.org"), ("Wikimedia Commons", "https://commons.wikimedia.org"), ("Wikipedia", "https://www.wikipedia.org"), ("MET Norway", "https://www.met.no/en"), ("ExchangeRate-API", "https://www.exchangerate-api.com"), ("Fluent Emoji, Microsoft", "https://github.com/microsoft/fluentui-emoji")]
     var body: some View {
         Page {
-            Text(API.live ? tr("Мы храним почту, имя, поездки, избранное и операции тестового кошелька. Пароль хранится только в виде необратимого хеша.", "We store your email, name, trips, favourites and test wallet activity. Your password is kept only as an irreversible hash.") : tr("Макет хранит данные только на этом телефоне и ничего не отправляет. Удалите приложение, и они исчезнут.", "The mock-up keeps data on this phone only and sends nothing. Delete the app and it is gone."))
+            Text(API.live ? tr("Мы храним почту, имя, поездки, избранное и операции тестового кошелька. Пароль хранится только в виде необратимого хеша.", "We store your email, name, trips, favourites and test wallet activity. Your password is kept only as an irreversible hash.") : tr("Поездки, отзывы и кошелёк хранятся только на этом телефоне. Удалите приложение, и они исчезнут.", "Trips, reviews and the wallet stay on this phone. Delete the app and they are gone."))
+            Text(tr("Места и отели настоящие. Цен на билеты и жильё у нас своих нет: их показывает партнёр, а вы записываете и сравниваете.", "Places and hotels are real. We have no ticket or hotel prices of our own: the partner shows them, you write them down and compare."))
+            Text(tr("Фото, часы и описание заведения приложение берёт с его сайта, когда вы открываете место. Если фото нет, показывает вид с улицы или пример блюда и подписывает это.", "The app takes photos, hours and descriptions from a place’s own website when you view it. If there is no photo, it shows a street view or a sample dish and says so."))
             Text(tr("Номера банковских карт мы не спрашиваем и не храним.", "We never ask for or store bank card numbers."))
+            Group2 { RowButton(icon: "photo", label: tr("Авторы фото блюд", "Dish photo credits")) { credits = true } }
             Partners(title: tr("Источники", "Sources"), links: sources.map { Partner(name: $0.0, url: $0.1) })
         }.screen(tr("Данные и источники", "Data and sources"))
+        .sheet(isPresented: $credits) { SheetPage(title: tr("Авторы фото", "Photo credits"), tall: true) { let list = Bundle.main.url(forResource: "credits", withExtension: "json", subdirectory: "dish").flatMap { try? JSONDecoder().decode([Credit].self, from: Data(contentsOf: $0)) } ?? []; Group2 { ForEach(list, id: \.page) { c in RowButton(label: c.title, sub: [c.author, c.license].filter { !$0.isEmpty }.joined(separator: ", ")) { if let u = URL(string: c.page) { InApp.open(u) } }; Rule() } } } }
     }
 }

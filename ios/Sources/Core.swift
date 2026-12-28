@@ -28,7 +28,7 @@ func errorText(_ e: Error) -> String {
 }
 
 /// Один вход для данных. Если в Info.plist задан TripuxaServer, запросы идут на него.
-/// Иначе отвечает встроенный макет core.js: цены, рейсы и отели в нём вымышлены.
+/// Иначе отвечает встроенное ядро core.js с настоящими местами и отелями. Цен у него нет: их показывает партнёр.
 enum API {
     static let server = (Bundle.main.object(forInfoDictionaryKey: "TripuxaServer") as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
     static var live: Bool { server != nil }
@@ -61,7 +61,7 @@ enum API {
     }
 }
 
-/// Макет данных внутри приложения. Работает на своей очереди, экран не ждёт.
+/// Данные внутри приложения. Работают на своей очереди, экран не ждёт.
 final class Demo: @unchecked Sendable {
     static let shared = Demo()
     private let queue = DispatchQueue(label: "tripuxa.core", qos: .userInitiated)
@@ -76,10 +76,16 @@ final class Demo: @unchecked Sendable {
         let save: @convention(block) (String) -> Void = { try? $0.write(to: file, atomically: true, encoding: .utf8) }
         c.setObject(load, forKeyedSubscript: "nativeLoad" as NSString)
         c.setObject(save, forKeyedSubscript: "nativeSave" as NSString)
+        let city: @convention(block) (String) -> String? = { id in Bundle.main.url(forResource: id, withExtension: "json", subdirectory: "places").flatMap { try? String(contentsOf: $0, encoding: .utf8) } }
+        c.setObject(city, forKeyedSubscript: "nativeFile" as NSString)
         c.exceptionHandler = { _, e in NSLog("Tripuxa core: %@", e?.toString() ?? "") }
         c.evaluateScript(code)
         context = c
         return c
+    }
+    func setRates(_ rates: [String: Double]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: rates), let text = String(data: data, encoding: .utf8) else { return }
+        queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaRates")?.call(withArguments: [text]) }
     }
     func call(_ method: String, _ path: String, _ body: Data?) async throws -> (Int, Data) {
         let lang = Prefs.lang, currency = Prefs.currency, text = body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
@@ -120,30 +126,37 @@ struct Offer: Codable, Hashable, Identifiable {
     let returnAt: String?; let arriveAt: String?; let returnArriveAt: String?; let transfers: Int; let returnTransfers: Int?; let minutes: Int?; let returnMinutes: Int?; let url: String?
 }
 struct FlightResult: Decodable { let configured: Bool; let offers: [Offer]; let links: [Partner]; let place: Place? }
-struct FlightQuery: Hashable { let from: Place; let to: Place; let depart: String; let back: String?; let people: Int }
+enum Ride: String, CaseIterable, Hashable { case plane, train, bus
+    var name: String { switch self { case .plane: tr("Самолёт", "Plane"); case .train: tr("Поезд", "Train"); case .bus: tr("Автобус", "Bus") } }
+    var icon: String { switch self { case .plane: "airplane"; case .train: "tram.fill"; case .bus: "bus.fill" } }
+}
+/// trip: из какой поездки открыли поиск. Выбранное вернётся в неё.
+struct FlightQuery: Hashable { let from: Place; let to: Place; let depart: String; let back: String?; let people: Int; var ride = Ride.plane; var trip: String? = nil }
 struct Cheap: Decodable, Identifiable { let to: String; let name: Txt; let price: Double; let departAt: String; let returnAt: String?; var id: String { to } }
 struct CheapList: Decodable { let directions: [Cheap] }
 
 struct Stay: Codable, Hashable, Identifiable {
     let id: String; let name: String; let type: String; let lat: Double; let lon: Double; let km: Double; let stars: Double?; let rating: Double?; let reviews: Int?
     let photo: String?; let amenities: [String]; let total: Double?; let currency: String?; let links: [Partner]?
+    var nameLocal: String? = nil; var website: String? = nil; var phone: String? = nil; var address: String? = nil; var wd: String? = nil
+    var poi: Poi { Poi(id: id, name: name, nameLocal: nameLocal, kind: "hotels", sort: type, lat: lat, lon: lon, km: km, address: address, hours: nil, phone: phone, website: website, cuisine: nil, photo: photo, rating: rating, wd: wd) }
 }
 struct StayResult: Decodable { let configured: Bool; let stays: [Stay]; let links: [Partner] }
-struct StayQuery: Hashable { let place: Place; let checkin: String; let checkout: String; let people: Int }
+struct StayQuery: Hashable { let place: Place; let checkin: String; let checkout: String; let people: Int; var trip: String? = nil }
 
 struct Poi: Codable, Hashable, Identifiable {
     let id: String; let name: String; let nameLocal: String?; let kind: String; let sort: String?; let lat: Double; let lon: Double; let km: Double?
-    let address: String?; let hours: String?; let phone: String?; let website: String?; let cuisine: [String]?; let photo: String?; let rating: Double?
+    let address: String?; let hours: String?; let phone: String?; let website: String?; let cuisine: [String]?; let photo: String?; let rating: Double?; var wd: String? = nil
     var isFood: Bool { ["food", "cafe", "bar"].contains(kind) }
-    var item: JSON { ["kind": isFood ? "food" : "sight", "title": name, "lat": lat, "lon": lon, "address": address ?? "", "ref": id] }
+    var item: JSON { ["kind": isFood ? "food" : "sight", "title": name, "lat": lat, "lon": lon, "address": address ?? "", "photo": photo ?? "", "ref": id] }
 }
 struct PoiList: Decodable { let items: [Poi] }
 struct Line: Decodable, Hashable { let mode: String; let ref: String; let name: String; let color: String? }
-struct LineList: Decodable { let lines: [Line] }
+struct LineList: Decodable { let lines: [Line]; let stations: [Poi]?; let offices: [Poi]? }
 struct CarList: Decodable { let links: [Partner] }
 
 struct Item: Codable, Hashable, Identifiable {
-    let id: String; let kind: String; let title: String; let day: Int?; let time: String?; let note: String?; let lat: Double?; let lon: Double?; let address: String?; let cost: Double?; let booked: Bool; let booking_code: String?
+    let id: String; let kind: String; let title: String; let day: Int?; let time: String?; let note: String?; let lat: Double?; let lon: Double?; let address: String?; let cost: Double?; let booked: Bool; let booking_code: String?; let url: String?; let photo: String?; let ref: String?
 }
 struct Trip: Codable, Hashable, Identifiable {
     let id: String; let title: String; let place: Place; let start_date: String?; let end_date: String?; let travelers: Int; let budget: Double?; let currency: String

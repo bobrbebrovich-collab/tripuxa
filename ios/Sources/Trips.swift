@@ -8,7 +8,7 @@ struct TripsView: View {
         let past = app.trips.filter { ($0.end_date ?? "9") < Day.today }, next = app.trips.filter { !past.contains($0) }
         Page(gap: 12) {
             if !app.tripsLoaded { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
-            else if app.trips.isEmpty { Blank(icon: "suitcase", title: tr("Поездок пока нет", "No trips yet"), line: tr("Соберите маршрут по дням или создайте пустую поездку.", "Build a day-by-day route or create an empty trip.")); BigButton(title: tr("Собрать маршрут", "Build a route")) { app.open(.planner(nil)) } }
+            else if app.trips.isEmpty { Blank(icon: "suitcase", title: tr("Поездок пока нет", "No trips yet"), line: tr("Соберём билеты, жильё, транспорт и дни в одном месте.", "Tickets, stay, transport and days in one place.")); BigButton(title: tr("Собрать поездку", "Build a trip")) { app.open(.planner(nil)) } }
             ForEach(next) { t in Button { app.open(.trip(t.id)) } label: { TripRow(trip: t) }.buttonStyle(Press()) }
             if !past.isEmpty { Heading(tr("Прошедшие", "Past")).padding(.top, 12); ForEach(past) { t in Button { app.open(.trip(t.id)) } label: { TripRow(trip: t) }.buttonStyle(Press()) } }
         }
@@ -18,6 +18,23 @@ struct TripsView: View {
     }
 }
 
+extension Trip {
+    var count: Int { start_date.flatMap { s in end_date.map { Day.between(s, $0) + 1 } } ?? (((items ?? []).compactMap(\.day).max() ?? -1) + 1) }
+    func stays() -> StayQuery { let s = start_date ?? Day.add(Day.today, 21); return StayQuery(place: place, checkin: s, checkout: max(end_date ?? "", Day.add(s, 1)), people: travelers, trip: id) }
+    func tickets(from: Place, ride: Ride = .plane) -> FlightQuery { let s = start_date ?? Day.add(Day.today, 21); return FlightQuery(from: from, to: place, depart: s, back: end_date, people: travelers, ride: ride, trip: id) }
+}
+extension Item {
+    var spot: Spot? { lat.flatMap { a in lon.map { Spot(name: title, lat: a, lon: $0) } } }
+    var ride: Ride? { ref.flatMap { Ride(rawValue: $0.replacingOccurrences(of: "ride:", with: "")) } }
+    /// Место из базы по ссылке в пункте. Свой пункт открывается как обычная точка.
+    @MainActor func poi(_ place: Place) async -> Poi? {
+        for k in kind == "food" ? ["food", "cafe", "bar"] : kind == "stay" ? ["hotels"] : ["sights", "nature", "shopping"] { if let ref, let hit = (try? await API.get(API.query("/pois", ["place": place.id, "kind": k]), as: PoiList.self))?.items.first(where: { $0.id == ref }) { return hit } }
+        guard let lat, let lon else { return nil }
+        return Poi(id: ref ?? id, name: title, nameLocal: nil, kind: kind == "food" ? "food" : kind == "stay" ? "hotels" : "sights", sort: "", lat: lat, lon: lon, km: nil, address: address, hours: nil, phone: nil, website: nil, cuisine: nil, photo: photo, rating: nil)
+    }
+}
+
+/// Вся поездка на одном экране: билеты, жильё, транспорт, дни и расходы.
 struct TripView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -26,8 +43,10 @@ struct TripView: View {
     @State private var failed = false
     @State private var edit = false
     @State private var item: ItemEdit?
+    @State private var change: Item?
     @State private var askDelete = false
-    private struct ItemEdit: Identifiable { let id = UUID(); let item: Item?; let day: Int? }
+    @State private var pickHome = false
+    private struct ItemEdit: Identifiable { let id = UUID(); let item: Item?; let day: Int?; var kind = "sight" }
     var body: some View {
         ZStack { if let trip { content(trip) } else if failed { Retry { Task { await load() } } } else { ProgressView().controlSize(.large) } }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.page)
@@ -39,32 +58,76 @@ struct TripView: View {
             } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel(tr("Ещё", "More")) } }
             .confirmationDialog(tr("Удалить поездку навсегда?", "Delete this trip for good?"), isPresented: $askDelete, titleVisibility: .visible) { Button(tr("Удалить", "Delete"), role: .destructive) { Task { do { _ = try await API.call("DELETE", "/trips/\(id)", nil, as: Done.self); await app.loadTrips(); dismiss() } catch { app.say(error) } } } }
             .sheet(isPresented: $edit) { TripForm(trip: trip) { Task { await load() } } }
-            .tour("item") { item = trip?.items?.first.map { ItemEdit(item: $0, day: $0.day) } }
-            .sheet(item: $item) { e in if let trip { ItemForm(trip: trip, item: e.item, day: e.day) { Task { await load(); await app.loadTrips() } } } }
+            .tour("item") { item = trip?.items?.first { $0.kind == "food" }.map { ItemEdit(item: $0, day: $0.day) } }
+            .sheet(item: $item) { e in if let trip { ItemForm(trip: trip, item: e.item, day: e.day, start: e.kind) { reload() } } }
+            .sheet(item: $change) { old in if let trip { ReplaceSheet(trip: trip, old: old) { reload() } } }
+            .sheet(isPresented: $pickHome) { PlacePicker(title: tr("Откуда едете?", "Where from?")) { p in app.home = p; if let trip { app.open(.flightResults(trip.tickets(from: p))) } } }
             .task { await load() }
+            // Билет или жильё могли выбрать на другом экране
+            .onChange(of: app.trips) { Task { await load() } }
     }
     private func load() async { failed = false; do { trip = try await API.get("/trips/\(id)", as: TripBox.self).trip } catch { failed = trip == nil } }
+    private func reload() { Task { await load(); await app.loadTrips() } }
+    private func drop(_ i: Item) { Task { do { trip = try await API.call("DELETE", "/trips/\(id)/items/\(i.id)", nil, as: TripBox.self).trip; Haptic.tap(); await app.loadTrips() } catch { app.say(error) } } }
+    private func patch(_ i: Item, _ body: JSON) { Task { do { trip = try await API.call("PATCH", "/trips/\(id)/items/\(i.id)", body, as: TripBox.self).trip; Haptic.good(); await app.loadTrips() } catch { app.say(error) } } }
+
     @ViewBuilder private func content(_ trip: Trip) -> some View {
-        let items = trip.items ?? [], spent = items.reduce(0) { $0 + ($1.cost ?? 0) }
-        let count = trip.start_date.flatMap { s in trip.end_date.map { Day.between(s, $0) + 1 } } ?? ((items.compactMap(\.day).max() ?? -1) + 1)
-        Page(gap: 22) {
-            Photo(name: trip.place.photo, size: 1100, icon: "suitcase").frame(height: 190).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            VStack(alignment: .leading, spacing: 8) {
-                Text("\(Day.range(trip.start_date, trip.end_date)), \(plural(trip.travelers, "человек", "человека", "человек", "person", "people"))").foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline) { Text(money(spent, trip.currency)).font(.title2.bold()).monospacedDigit(); if let b = trip.budget, b > 0 { Text(tr("из \(money(b, trip.currency))", "of \(money(b, trip.currency))")).foregroundStyle(.secondary) } }
-                if let b = trip.budget, b > 0 { ProgressView(value: min(1, spent / b)).tint(spent > b ? Color.bad : Color.accent) }
-            }
-            ForEach(0..<max(0, count), id: \.self) { d in day(d, items.filter { $0.day == d }.sorted { ($0.time ?? "99") < ($1.time ?? "99") }, trip) }
-            let loose = items.filter { $0.day == nil || $0.day! >= count }
-            if !loose.isEmpty { section(tr("Без дня", "No day"), loose, nil) }
-            BigButton(title: tr("Добавить", "Add"), soft: true) { item = ItemEdit(item: nil, day: nil) }
+        let items = trip.items ?? [], plan = items.filter { !["flight", "stay", "transport"].contains($0.kind) }, count = trip.count
+        Page(gap: 24) {
+            Photo(name: trip.place.photo, size: 1100, icon: "suitcase").frame(height: 200).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            Text("\(Day.range(trip.start_date, trip.end_date)), \(plural(trip.travelers, "человек", "человека", "человек", "person", "people"))").foregroundStyle(.secondary)
+            part(tr("Билеты", "Tickets"), items.filter { $0.kind == "flight" }, trip, empty: tr("Выбрать билеты", "Choose tickets"), icon: "airplane") { tickets(trip, nil) }
+            part(tr("Жильё", "Stay"), items.filter { $0.kind == "stay" }, trip, empty: tr("Выбрать жильё", "Choose a stay"), icon: "bed.double") { app.open(.stayResults(trip.stays())) }
+            part(tr("Транспорт", "Transport"), items.filter { $0.kind == "transport" }, trip, empty: tr("Выбрать транспорт", "Choose transport"), icon: "tram") { app.open(.transport(trip.place, trip.id)) }
+            ForEach(0..<max(0, count), id: \.self) { d in day(d, plan.filter { $0.day == d }.sorted { ($0.time ?? "99") < ($1.time ?? "99") }, trip) }
+            let loose = plan.filter { $0.day == nil || $0.day! >= count }
+            if !loose.isEmpty { VStack(alignment: .leading, spacing: 10) { Heading(tr("Без дня", "No day")); rows(loose, trip) } }
+            BigButton(title: tr("Добавить места и рестораны", "Add places and food"), soft: true) { app.open(.explore(trip.place, "sights")) }
+            Costs(trip: trip, items: items)
+            if PHRASES[LANGUAGE[trip.place.cc] ?? ""] != nil { Group2 { RowButton(icon: "character.bubble", label: tr("Разговорник", "Phrasebook"), sub: tr("Главные фразы с произношением", "Key phrases with audio")) { app.open(.phrases(trip.place)) } } }
         }.refreshable { await load() }
     }
-    private func day(_ d: Int, _ items: [Item], _ trip: Trip) -> some View { section(trip.start_date.map { Day.long(Day.add($0, d)) } ?? tr("День \(d + 1)", "Day \(d + 1)"), items, d) }
-    private func section(_ title: String, _ items: [Item], _ d: Int?) -> some View {
+    private func tickets(_ trip: Trip, _ i: Item?) { if let from = app.home { app.open(.flightResults(trip.tickets(from: from, ride: i?.ride ?? ((from.iata ?? "").isEmpty || (trip.place.iata ?? "").isEmpty ? .train : .plane)))) } else { pickHome = true } }
+    private func open(_ i: Item, _ trip: Trip) {
+        switch i.kind {
+        case "flight": tickets(trip, i)
+        case "transport": app.open(.transport(trip.place, trip.id))
+        case "stay": Task { let q = trip.stays(); if let s = try? await q.load(trip.currency).stays.first(where: { $0.id == i.ref }) { app.open(.stay(s, q)) } else if let p = await i.poi(trip.place) { app.open(.stay(q.stay(p), q)) } else { item = ItemEdit(item: i, day: i.day) } }
+        default: Task { if let p = await i.poi(trip.place) { app.open(.poi(p, trip.place)) } else { item = ItemEdit(item: i, day: i.day) } }
+        }
+    }
+    /// Билеты, жильё и транспорт. Нажатие открывает выбранное, там же его можно поменять.
+    private func part(_ title: String, _ list: [Item], _ trip: Trip, empty: String, icon: String, choose: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack { Heading(title.prefix(1).uppercased() + title.dropFirst()); if let d { Button { item = ItemEdit(item: nil, day: d) } label: { Image(systemName: "plus").fontWeight(.semibold).frame(width: 44, height: 32) }.accessibilityLabel(tr("Добавить в этот день", "Add to this day")) } }
-            if items.isEmpty { Note(tr("Свободный день", "Free day")) } else { Group2 { ForEach(items) { i in Button { item = ItemEdit(item: i, day: i.day) } label: { ItemRow(item: i, currency: trip?.currency ?? "RUB") }.buttonStyle(Press(scale: 0.99)); if i != items.last { Rule() } } } }
+            HStack { Heading(title); if !list.isEmpty { Button(tr("Поменять", "Change"), action: choose).fontWeight(.medium) } }
+            if list.isEmpty { Group2 { RowButton(icon: icon, label: empty, action: choose) } } else { rows(list, trip) }
+        }
+    }
+    private func rows(_ list: [Item], _ trip: Trip) -> some View {
+        Group2 { ForEach(list) { i in
+            HStack(spacing: 0) {
+                Button { open(i, trip) } label: { ItemRow(item: i, currency: trip.currency) }.buttonStyle(Press(scale: 0.99))
+                Menu {
+                    if let u = i.url, let url = URL(string: u), !u.isEmpty { Button(tr("Открыть у партнёра", "Open with the partner"), systemImage: "safari") { InApp.open(url) } }
+                    if let s = i.spot { Button(tr("Дорога", "Directions"), systemImage: "arrow.triangle.turn.up.right.diamond") { app.open(.way(i.title, [i.kind == "stay" ? Spot(name: tr("Центр города", "City centre"), lat: trip.place.lat, lon: trip.place.lon) : app.base(trip.place), s])) } }
+                    if ["sight", "food"].contains(i.kind) { Button(tr("Заменить", "Replace"), systemImage: "arrow.2.squarepath") { change = i } }
+                    if ["flight", "stay"].contains(i.kind) { Button(i.booked ? tr("Ещё не куплено", "Not booked yet") : tr("Уже куплено", "Already booked"), systemImage: "checkmark.circle") { patch(i, ["booked": !i.booked]) } }
+                    Button(tr("Изменить", "Edit"), systemImage: "pencil") { item = ItemEdit(item: i, day: i.day) }
+                    Button(tr("Убрать", "Remove"), systemImage: "trash", role: .destructive) { drop(i) }
+                } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 46, height: 52).contentShape(Rectangle()) }.accessibilityLabel(tr("Действия", "Actions"))
+            }
+            if i != list.last { Rule() }
+        } }
+    }
+    private func day(_ d: Int, _ items: [Item], _ trip: Trip) -> some View {
+        let title = trip.start_date.map { Day.long(Day.add($0, d)) } ?? tr("День \(d + 1)", "Day \(d + 1)"), spots = items.compactMap(\.spot)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 4) {
+                Heading(title.prefix(1).uppercased() + title.dropFirst())
+                if spots.count > 1 { Button { app.open(.way(title, spots)) } label: { Image(systemName: "map").fontWeight(.semibold).frame(width: 44, height: 32) }.accessibilityLabel(tr("День на карте", "Day on the map")) }
+                Button { item = ItemEdit(item: nil, day: d) } label: { Image(systemName: "plus").fontWeight(.semibold).frame(width: 44, height: 32) }.accessibilityLabel(tr("Добавить в этот день", "Add to this day"))
+            }
+            if items.isEmpty { Note(tr("Свободный день", "Free day")) } else { rows(items, trip) }
         }
     }
     private func summary(_ t: Trip) -> String {
@@ -72,26 +135,69 @@ struct TripView: View {
         return ([t.title, Day.range(t.start_date, t.end_date)] + lines).joined(separator: "\n")
     }
 }
+/// Расходы: что известно точно, сколько обычно уходит на месте и про что забывают.
+private struct Costs: View {
+    let trip: Trip, items: [Item]
+    @State private var done: Set<String> = []
+    private var extra: [(String, String, String)] { [("bag", tr("Багаж в билете", "Baggage in the ticket"), tr("В дешёвом тарифе часто только ручная кладь", "The cheapest fare often covers hand luggage only")), ("tax", tr("Сбор в отеле", "Hotel tax"), tr("Во многих городах туристический сбор берут на месте", "Many cities charge a tourist tax on arrival")), ("deposit", tr("Залог", "Deposit"), tr("Отель или прокат могут заморозить сумму на карте", "A hotel or car hire may hold money on your card")), ("fee", tr("Комиссия банка", "Bank fees"), tr("За оплату и снятие в другой валюте", "For paying and withdrawing in another currency")), ("net", tr("Связь", "Mobile data"), tr("Роуминг или местная сим-карта", "Roaming or a local SIM")), ("doc", tr("Виза и страховка", "Visa and insurance"), tr("Проверьте на сайте консульства", "Check the consulate website"))] }
+    var body: some View {
+        let sum = { (k: [String]) in items.filter { k.contains($0.kind) }.reduce(0) { $0 + ($1.cost ?? 0) } }, tickets = sum(["flight"]), stay = sum(["stay"]), all = items.reduce(0) { $0 + ($1.cost ?? 0) }, unknown = tr("не указано", "not set")
+        VStack(alignment: .leading, spacing: 10) {
+            Heading(tr("Расходы", "Costs"))
+            Group2 {
+                Row(label: tr("Билеты", "Tickets"), value: tickets > 0 ? money(tickets, trip.currency) : unknown); Rule()
+                Row(label: tr("Жильё", "Stay"), value: stay > 0 ? money(stay, trip.currency) : unknown); Rule()
+                if all > tickets + stay { Row(label: tr("Остальное", "Everything else"), value: money(all - tickets - stay, trip.currency)); Rule() }
+                Row(label: tr("Уже известно", "Known so far"), value: money(all, trip.currency), strong: true)
+                if let b = trip.budget, b > 0 { Rule(); Row(label: tr("Бюджет", "Budget"), sub: tr("На всех, без билетов", "For everyone, tickets not included"), value: money(b, trip.currency)) }
+            }
+        }
+        VStack(alignment: .leading, spacing: 10) {
+            Heading(tr("За что ещё возьмут деньги", "What else may cost money"))
+            Group2 { ForEach(extra, id: \.0) { e in
+                Button { Haptic.tap(); if !done.insert(e.0).inserted { done.remove(e.0) }; UserDefaults.standard.set(Array(done), forKey: "extra:" + trip.id) } label: { HStack(spacing: 12) { Image(systemName: done.contains(e.0) ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(done.contains(e.0) ? Color.good : Color.secondary).padding(.leading, 16); Row(label: e.1, sub: e.2).padding(.leading, -16) } }.buttonStyle(Press(scale: 0.99)).accessibilityAddTraits(done.contains(e.0) ? .isSelected : [])
+                if e.0 != extra.last?.0 { Rule() }
+            } }
+            Note(tr("Отмечайте то, что уже проверили.", "Tick what you have checked."))
+        }.onAppear { done = Set(UserDefaults.standard.stringArray(forKey: "extra:" + trip.id) ?? []) }
+    }
+}
+/// Замена места или ресторана на другое того же вида.
+private struct ReplaceSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let trip: Trip, old: Item, done: () -> Void
+    var body: some View {
+        let used = Set((trip.items ?? []).compactMap(\.ref)), at = (old.lat ?? trip.place.lat, old.lon ?? trip.place.lon)
+        SheetPage(title: tr("Заменить", "Replace"), tall: true) {
+            PoiLoader(place: trip.place, kind: old.kind == "food" ? "food" : "sights") { items in
+                let near = items.filter { !used.contains($0.id) }.sorted { hypot($0.lat - at.0, $0.lon - at.1) < hypot($1.lat - at.0, $1.lon - at.1) }.prefix(40)
+                LazyVStack(spacing: 0) { ForEach(near) { p in PoiRow(poi: p) { Task { do { var j = p.item; j["cost"] = NSNull(); j["note"] = ""; j["booked"] = false; _ = try await API.call("PATCH", "/trips/\(trip.id)/items/\(old.id)", j, as: TripBox.self); Haptic.good(); dismiss(); done() } catch { app.say(error) } } }; Divider().padding(.leading, 114) } }
+            }
+        }
+    }
+}
 struct Done: Decodable {}
 private struct ItemRow: View {
     let item: Item, currency: String
     var body: some View {
         HStack(spacing: 12) {
-            if let time = item.time { Text(time).font(.subheadline.weight(.medium)).monospacedDigit().frame(width: 46, alignment: .leading) } else { Image(systemName: KIND_ICON[item.kind] ?? "mappin").foregroundStyle(.secondary).frame(width: 46, alignment: .leading) }
+            if !["flight", "stay"].contains(item.kind), let time = item.time { Text(time).font(.subheadline.weight(.medium)).monospacedDigit().frame(width: 46, alignment: .leading) } else { Image(systemName: item.ride?.icon ?? KIND_ICON[item.kind] ?? "mappin").foregroundStyle(.secondary).frame(width: 46, alignment: .leading) }
             VStack(alignment: .leading, spacing: 1) { Text(item.title).multilineTextAlignment(.leading).lineLimit(2); if let n = item.note, !n.isEmpty { Text(n).font(.footnote).foregroundStyle(.secondary).lineLimit(1) } }
             Spacer(minLength: 6)
             if item.booked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).accessibilityLabel(tr("Забронировано", "Booked")) }
+            else if item.cost == nil && ["flight", "stay"].contains(item.kind) { Text(tr("Узнать цену", "Check the price")).font(.subheadline.weight(.medium)).foregroundStyle(Color.accent) }
             if let c = item.cost, c > 0 { Text(money(c, currency)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
-        }.foregroundStyle(Color.primary).padding(.horizontal, 16).padding(.vertical, 9).frame(minHeight: 52).contentShape(Rectangle())
+        }.foregroundStyle(Color.primary).padding(.leading, 16).padding(.vertical, 9).frame(minHeight: 52).contentShape(Rectangle())
     }
 }
-private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").filter { !$0.isWhitespace }) }
+func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").filter { !$0.isWhitespace }) }
 private func text(_ n: Double?) -> String { n.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? "" }
 
 private struct ItemForm: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    let trip: Trip, item: Item?, day: Int?, done: () -> Void
+    let trip: Trip, item: Item?, day: Int?, start: String, done: () -> Void
     @State private var title = ""
     @State private var kind = "sight"
     @State private var on: Int?
@@ -117,7 +223,6 @@ private struct ItemForm: View {
                 TextField(tr("Заметка", "Note"), text: $note, axis: .vertical).lineLimit(1...5).padding(.horizontal, 16).padding(.vertical, 14)
             }
             if let item {
-                if let lat = item.lat, let lon = item.lon, let url = URL(string: "https://maps.apple.com/?daddr=\(lat),\(lon)") { Group2 { Link(destination: url) { Row(icon: "arrow.triangle.turn.up.right.diamond", label: tr("Маршрут в Картах", "Directions in Maps")) } } }
                 BigButton(title: tr("Удалить", "Delete"), soft: true) { _ = try await API.call("DELETE", "/trips/\(trip.id)/items/\(item.id)", nil, as: TripBox.self); dismiss(); done() }
             }
         } foot: { BigButton(title: tr("Сохранить", "Save"), disabled: title.trimmingCharacters(in: .whitespaces).isEmpty) {
@@ -128,6 +233,7 @@ private struct ItemForm: View {
         } }
         .onAppear {
             on = day
+            kind = start
             guard let item else { return }
             title = item.title; kind = item.kind; cost = text(item.cost); note = item.note ?? ""; booked = item.booked
             if let t = item.time { let p = t.split(separator: ":").compactMap { Int($0) }; if p.count == 2 { timed = true; time = Calendar.current.date(bySettingHour: p[0], minute: p[1], second: 0, of: .now) ?? .now } }
@@ -182,46 +288,89 @@ struct TripForm: View {
     }
 }
 
-// MARK: - Маршрут
+// MARK: - Сборка поездки
 
+/// Один экран на оба случая: человек выбрал места сам или хочет готовый план. На выходе целая поездка.
 struct PlannerView: View {
     @Environment(AppModel.self) private var app
     @State var place: Place?
-    @State private var days = 3
+    @State private var days = 4
     @State private var pace = 1
     @State private var level = 1
-    @State private var choose = false
-    @State private var plan: Plan?
+    @State private var tickets = true
+    @State private var stay = true
+    @State private var move: Move? = .transit
+    @State private var fill = true
+    @State private var picking: Int?
     init(place: Place?) { _place = State(initialValue: place) }
+    private struct Pick: Identifiable { let id: Int }
     var body: some View {
         @Bindable var app = app
+        let mine = place != nil && app.pickedPlace?.id == place?.id ? app.picked : []
         Page {
-            if let plan, let place { result(plan, place) } else {
-                Group2 { RowButton(label: tr("Город", "City"), value: place?.name.s ?? tr("Выберите", "Choose")) { choose = true }; Rule(); Stepper(value: $days, in: 1...14) { Text(daysText(days)).monospacedDigit() }.padding(.horizontal, 16).frame(minHeight: 52); Rule(); DatePicker(tr("Начало", "Start"), selection: $app.start, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date).padding(.horizontal, 16).frame(minHeight: 52); Rule(); PeopleRow() }
-                VStack(alignment: .leading, spacing: 10) { Heading(tr("Темп", "Pace")); Picker("", selection: $pace) { Text(tr("Спокойный", "Easy")).tag(0); Text(tr("Обычный", "Normal")).tag(1); Text(tr("Плотный", "Full")).tag(2) }.pickerStyle(.segmented) }
-                VStack(alignment: .leading, spacing: 10) { Heading(tr("Бюджет", "Budget")); Picker("", selection: $level) { Text(tr("Скромный", "Low")).tag(0); Text(tr("Средний", "Medium")).tag(1); Text(tr("Высокий", "High")).tag(2) }.pickerStyle(.segmented) }
-                BigButton(title: tr("Собрать", "Build"), disabled: place == nil) {
-                    guard let place else { return }
-                    let made = try await API.call("POST", "/plan", ["place": place.id, "days": days, "travelers": app.people, "pace": pace, "level": level, "currency": app.currency], as: PlanBox.self).plan
-                    Haptic.good(); withAnimation(.snappy) { plan = made }
+            Group2 {
+                RowButton(label: tr("Откуда", "From"), value: app.home?.name.s ?? tr("Выберите", "Choose")) { picking = 0 }; Rule()
+                RowButton(label: tr("Куда", "To"), value: place?.name.s ?? tr("Выберите", "Choose")) { picking = 1 }; Rule()
+                DatePicker(tr("Начало", "Start"), selection: $app.start, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date).padding(.horizontal, 16).frame(minHeight: 52); Rule()
+                Stepper(value: $days, in: 1...14) { Text(daysText(days)).monospacedDigit() }.padding(.horizontal, 16).frame(minHeight: 52); Rule()
+                PeopleRow()
+            }
+            if !mine.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Heading(tr("Вы выбрали", "Your picks"))
+                    Group2 {
+                        ForEach(mine) { p in HStack { Text(p.name).lineLimit(1); Spacer(); Button { if let place { app.toggle(p, place) } } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(width: 44, height: 44) }.accessibilityLabel(tr("Убрать", "Remove")) }.padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52); Rule() }
+                        Toggle(tr("Дополнить другими местами", "Fill in with more places"), isOn: $fill).padding(.horizontal, 16).frame(minHeight: 52)
+                    }
                 }
             }
-        }
-        .screen(tr("Маршрут", "Route")).sheet(isPresented: $choose) { PlacePicker(title: tr("Город", "City")) { place = $0 } }
-    }
-    @ViewBuilder private func result(_ plan: Plan, _ place: Place) -> some View {
-        VStack(alignment: .leading, spacing: 4) { Text("\(place.name.s), \(daysText(days))").font(.title2.bold()); Text(plan.summary.isEmpty ? (plan.engine == "ai" ? tr("Маршрут составил ИИ из реальных мест.", "Created by AI from real places.") : tr("Собрано автоматически: рядом стоящие места в один день.", "Built automatically: nearby places share a day.")) : plan.summary).foregroundStyle(.secondary) }
-        ForEach(Array(plan.days.enumerated()), id: \.offset) { n, d in
             VStack(alignment: .leading, spacing: 10) {
-                Heading(d.title.isEmpty ? tr("День \(n + 1)", "Day \(n + 1)") : d.title)
-                if d.items.isEmpty { Note(tr("Свободный день", "Free day")) } else { Group2 { ForEach(d.items, id: \.self) { i in Row(icon: i.kind == "food" ? "fork.knife" : "mappin", label: i.title, sub: i.note, value: i.time); if i != d.items.last { Rule() } } } }
+                Heading(tr("Что подобрать", "What to include"))
+                Group2 {
+                    Toggle(tr("Билеты", "Tickets"), isOn: $tickets).padding(.horizontal, 16).frame(minHeight: 52); Rule()
+                    Toggle(tr("Жильё", "Stay"), isOn: $stay).padding(.horizontal, 16).frame(minHeight: 52); Rule()
+                    Picker("", selection: $move) { Text(tr("Не нужен", "Not needed")).tag(Move?.none); ForEach(Move.allCases) { Text($0.name).tag(Move?.some($0)) } }.pickerRow(tr("Транспорт", "Transport"))
+                }
             }
+            VStack(alignment: .leading, spacing: 10) { Heading(tr("Темп", "Pace")); Picker("", selection: $pace) { Text(tr("Спокойный", "Easy")).tag(0); Text(tr("Обычный", "Normal")).tag(1); Text(tr("Плотный", "Full")).tag(2) }.pickerStyle(.segmented) }
+            VStack(alignment: .leading, spacing: 10) { Heading(tr("Бюджет", "Budget")); Picker("", selection: $level) { Text(tr("Скромный", "Low")).tag(0); Text(tr("Средний", "Medium")).tag(1); Text(tr("Высокий", "High")).tag(2) }.pickerStyle(.segmented) }
         }
-        Group2 { Row(label: tr("Примерный бюджет", "Rough budget"), sub: tr("Без перелёта, по уровню цен в стране", "Flights not included"), value: money(plan.estimate.total, plan.estimate.currency), strong: true) }
-        BigButton(title: tr("Сохранить поездку", "Save the trip")) {
-            let s = Day.iso(app.start), t = try await app.createTrip(place: place, start: s, end: Day.add(s, days - 1), people: app.people, budget: plan.estimate.total, items: plan.days.flatMap { $0.items.map(\.item) })
-            Haptic.good(); self.plan = nil; app.openTrip(t.id)
+        .safeAreaInset(edge: .bottom) { BigButton(title: tr("Собрать поездку", "Build the trip"), disabled: place == nil) {
+            guard let place else { return }
+            let t = try await app.assemble(place: place, days: days, pace: pace, level: level, tickets: tickets, stay: stay, move: move, picks: mine, fill: fill || mine.isEmpty)
+            Haptic.good(); app.picked = []; app.openTrip(t.id)
+        }.padding(.horizontal, 20).padding(.vertical, 10) }
+        .screen(tr("Новая поездка", "New trip"))
+        .sheet(item: Binding(get: { picking.map { Pick(id: $0) } }, set: { picking = $0?.id })) { p in PlacePicker(title: p.id == 0 ? tr("Откуда", "From") : tr("Куда", "To")) { if p.id == 0 { app.home = $0 } else { place = $0 } } }
+    }
+}
+extension AppModel {
+    /// Билеты и отель попадают в поездку без цены: её показывает партнёр на выбранные даты.
+    func assemble(place: Place, days: Int, pace: Int, level: Int, tickets: Bool, stay: Bool, move: Move?, picks: [Poi], fill: Bool) async throws -> Trip {
+        let from = Day.iso(start), to = Day.add(from, days - 1), own = picks.filter { $0.kind != "hotels" }
+        var items: [JSON] = []
+        let plan = try? await API.call("POST", "/plan", ["place": place.id, "days": days, "travelers": people, "pace": pace, "level": level, "currency": currency], as: PlanBox.self).plan
+        if own.isEmpty, let plan, plan.days.contains(where: { !$0.items.isEmpty }) { items = plan.days.flatMap { $0.items.map(\.item) } }
+        else {
+            var all = own
+            if fill {
+                let sights = ((try? await Live.pois(place, "sights")) ?? []).filter { !all.contains($0) }, food = ((try? await Live.pois(place, "food")) ?? []).filter { !all.contains($0) }
+                all += sights.prefix(max(0, days * (pace + 2) - own.filter { !$0.isFood }.count)) + food.prefix(max(0, days * 2 - own.filter(\.isFood).count))
+            }
+            items = arrange(all, days, (place.lat, place.lon))
         }
-        BigButton(title: tr("Изменить условия", "Change details"), soft: true) { withAnimation(.snappy) { self.plan = nil } }
+        if tickets, let home, home.id != place.id {
+            let ride: Ride = (home.iata ?? "").isEmpty || (place.iata ?? "").isEmpty ? .train : .plane, q = FlightQuery(from: home, to: place, depart: from, back: days > 1 ? to : nil, people: people, ride: ride)
+            let links = ride == .plane ? (try? await API.get(API.query("/flights", ["from": home.iata, "to": place.iata, "depart": from, "ret": q.back, "adults": "\(people)", "currency": currency]), as: FlightResult.self))?.links ?? [] : q.ground
+            items.append(q.item(cost: nil, note: [Day.range(from, q.back), ride.name].joined(separator: ", "), url: links.first?.url ?? ""))
+        }
+        if stay {
+            let q = StayQuery(place: place, checkin: from, checkout: max(to, Day.add(from, 1)), people: people)
+            let list = (try? await q.load(currency).stays) ?? [], cheap = list.filter { ["hostel", "guest_house"].contains($0.type) && $0.km < 3 }, near = list.filter { $0.type == "hotel" && $0.km < 3 }
+            let best = picks.first { $0.kind == "hotels" }.flatMap { p in list.first { $0.id == p.id } } ?? (level == 0 ? cheap.first : nil) ?? near.first { $0.website != nil } ?? near.first ?? list.first
+            if let best { var j = best.poi.item; j["kind"] = "stay"; j["day"] = 0; j["cost"] = best.total.orNull; j["note"] = best.caption; j["url"] = best.links?.first?.url ?? ""; items.append(j) }
+        }
+        if let move { var j = move.item; j["day"] = 0; items.append(j) }
+        return try await createTrip(place: place, start: from, end: to, people: people, budget: plan?.estimate.total, items: items)
     }
 }

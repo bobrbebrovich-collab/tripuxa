@@ -6,11 +6,11 @@ import SwiftUI
     static func bad() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
 }
 
-/// Предмет, который можно крутить пальцем: банковская карта или блюдо.
+/// Карта, которую можно крутить пальцем. Когда она заморожена, снизу нарастают сосульки.
 /// Стороны рисуются один раз в картинки, дальше видеочип только поворачивает готовые слои, до 120 кадров в секунду.
 struct SpinCard<Front: View, Back: View>: UIViewRepresentable {
     let size: CGSize, radius: CGFloat, edge: Color, label: String
-    var object: UIImage? = nil
+    var hang: UIImage? = nil
     var from: Double = -26
     /// Меняется, когда меняется содержимое сторон: только тогда они перерисовываются.
     let token: String
@@ -23,7 +23,7 @@ struct SpinCard<Front: View, Back: View>: UIViewRepresentable {
         view.accessibilityLabel = label
         guard view.token != "\(token)|\(dark)" else { return }
         view.token = "\(token)|\(dark)"
-        view.show(front: shot(front()), back: shot(back()), object: object, edge: UIColor(edge))
+        view.show(front: shot(front()), back: shot(back()), hang: hang, edge: UIColor(edge))
     }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: SpinUIView, context: Context) -> CGSize? { CGSize(width: proposal.width ?? size.width, height: size.height + 36) }
     private func shot(_ v: some View) -> CGImage? {
@@ -35,7 +35,8 @@ struct SpinCard<Front: View, Back: View>: UIViewRepresentable {
 
 final class SpinUIView: UIView, UIGestureRecognizerDelegate {
     var token = ""
-    private let body = CATransformLayer(), front = CALayer(), back = CALayer(), object = CALayer(), shine = CAGradientLayer()
+    private var hanging = false
+    private let body = CATransformLayer(), front = CALayer(), back = CALayer(), ice = CALayer(), shine = CAGradientLayer()
     private var edges: [CALayer] = []
     private let size: CGSize, radius: CGFloat
     private var link: CADisplayLink?
@@ -59,16 +60,16 @@ final class SpinUIView: UIView, UIGestureRecognizerDelegate {
         for z in stride(from: -1.5, through: 1.5, by: 0.75) { let l = CALayer(); l.zPosition = z; edges.append(l); body.addSublayer(l) }
         for (l, z) in [(front, 2.0), (back, -2.0)] { l.isDoubleSided = false; l.masksToBounds = true; l.contentsGravity = .resizeAspectFill; l.zPosition = z; body.addSublayer(l) }
         back.transform = CATransform3DMakeRotation(.pi, 0, 1, 0)
-        object.isDoubleSided = false
-        object.contentsGravity = .resizeAspect
-        object.zPosition = 46
-        body.addSublayer(object)
+        ice.anchorPoint = CGPoint(x: 0.5, y: 0)
+        ice.contentsGravity = .resize
+        ice.isHidden = true
+        body.addSublayer(ice)
         shine.colors = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.32).cgColor, UIColor.white.withAlphaComponent(0).cgColor]
         shine.locations = [0.34, 0.5, 0.66]
         shine.startPoint = CGPoint(x: 0, y: 0.35)
         shine.endPoint = CGPoint(x: 1, y: 0.65)
         front.addSublayer(shine)
-        for l in edges + [front, back, shine, object] { l.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull(), "transform": NSNull(), "backgroundColor": NSNull()] }
+        for l in edges + [front, back, shine, ice] { l.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull(), "transform": NSNull(), "backgroundColor": NSNull()] }
         body.actions = ["transform": NSNull(), "position": NSNull()]
         let pan = UIPanGestureRecognizer(target: self, action: #selector(drag))
         pan.delegate = self
@@ -77,21 +78,36 @@ final class SpinUIView: UIView, UIGestureRecognizerDelegate {
     }
     required init?(coder: NSCoder) { fatalError("не используется") }
 
-    func show(front f: CGImage?, back b: CGImage?, object o: UIImage?, edge: UIColor) {
+    func show(front f: CGImage?, back b: CGImage?, hang: UIImage?, edge: UIColor) {
+        let live = front.contents != nil && window != nil && !UIAccessibility.isReduceMotionEnabled
+        if live { for l in [front, back] { let fade = CATransition(); fade.type = .fade; fade.duration = 0.6; l.add(fade, forKey: "fade") } }
         front.contents = f
         back.contents = b
-        object.contents = o?.cgImage
+        // Сосульки растут сверху вниз и тают обратно
+        if live, (hang == nil) != ice.isHidden {
+            let grow = CASpringAnimation(keyPath: "transform.scale.y")
+            grow.fromValue = hang == nil ? 1 : 0.02
+            grow.toValue = hang == nil ? 0.02 : 1
+            grow.damping = 16
+            grow.stiffness = 60
+            grow.duration = hang == nil ? 0.35 : 1.3
+            grow.fillMode = .both
+            grow.isRemovedOnCompletion = hang != nil
+            ice.add(grow, forKey: "grow")
+        } else { ice.removeAnimation(forKey: "grow") }
+        if let hang { ice.contents = hang.cgImage; ice.isHidden = false } else if live { DispatchQueue.main.asyncAfter(deadline: .now() + 0.33) { [weak self] in if self?.hanging == false { self?.ice.isHidden = true } } } else { ice.isHidden = true }
+        hanging = hang != nil
         edges.forEach { $0.backgroundColor = edge.cgColor }
         setNeedsLayout()
     }
     override func layoutSubviews() {
         super.layoutSubviews()
-        body.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        body.position = CGPoint(x: bounds.midX, y: hanging ? size.height / 2 + 18 : bounds.midY)
         let box = CGRect(origin: .zero, size: size)
         for l in edges + [front, back] { l.bounds = box; l.position = .zero; l.cornerRadius = radius; l.cornerCurve = .continuous }
         shine.frame = box
-        object.bounds = CGRect(x: 0, y: 0, width: size.width * 0.74, height: size.width * 0.74)
-        object.position = .zero
+        ice.bounds = CGRect(x: 0, y: 0, width: size.width - 8, height: (size.width - 8) * 210 / 1020)
+        ice.position = CGPoint(x: 0, y: size.height / 2 - 5)
         paint()
     }
     override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { stop() } else { run() }

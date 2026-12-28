@@ -3,41 +3,65 @@ import SwiftUI
 private let TEST = { tr("Тестовый режим. Деньги не настоящие, расплатиться в магазине пока нельзя.", "Test mode. The money is not real, and you cannot pay in shops yet.") }
 private let CATEGORIES: [(id: String, icon: String, ru: String, en: String)] = [("food", "fork.knife", "Еда", "Food"), ("stay", "bed.double", "Жильё", "Stay"), ("transport", "car", "Транспорт", "Transport"), ("shopping", "cart", "Покупки", "Shopping"), ("other", "ticket", "Другое", "Other")]
 private func category(_ id: String?) -> (id: String, icon: String, ru: String, en: String) { CATEGORIES.first { $0.id == id } ?? CATEGORIES[4] }
-private let SKY = Color(red: 0, green: 201 / 255, blue: 250 / 255), INK = Color(red: 5 / 255, green: 36 / 255, blue: 48 / 255)
 /// Число из поля: запятая и точка равноправны, не больше двух знаков после них.
 private func amount(_ s: String) -> Double { ((Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0) * 100).rounded() / 100 }
 
+private func art(_ name: String) -> UIImage? { Pictures.art(name) }
+/// Золотой чип с контактными площадками.
+private struct Chip: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(LinearGradient(colors: [Color(hex: "#f8e3a4"), Color(hex: "#d3a648"), Color(hex: "#f3d88c"), Color(hex: "#b98a33")], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay { Path { p in
+                p.move(to: CGPoint(x: 0, y: 11)); p.addLine(to: CGPoint(x: 15, y: 11)); p.addLine(to: CGPoint(x: 15, y: 25)); p.addLine(to: CGPoint(x: 0, y: 25))
+                p.move(to: CGPoint(x: 46, y: 11)); p.addLine(to: CGPoint(x: 31, y: 11)); p.addLine(to: CGPoint(x: 31, y: 25)); p.addLine(to: CGPoint(x: 46, y: 25))
+                p.move(to: CGPoint(x: 15, y: 18)); p.addLine(to: CGPoint(x: 0, y: 18)); p.move(to: CGPoint(x: 31, y: 18)); p.addLine(to: CGPoint(x: 46, y: 18))
+                p.move(to: CGPoint(x: 23, y: 0)); p.addLine(to: CGPoint(x: 23, y: 11)); p.move(to: CGPoint(x: 23, y: 25)); p.addLine(to: CGPoint(x: 23, y: 36))
+                p.addRoundedRect(in: CGRect(x: 15, y: 11, width: 16, height: 14), cornerSize: CGSize(width: 4, height: 4))
+            }.stroke(Color(hex: "#7d5a1c").opacity(0.75), lineWidth: 0.9) }
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: "#fff3cf").opacity(0.8), lineWidth: 0.7)).frame(width: 46, height: 36)
+    }
+}
 struct BankCard: View {
     let wallet: Wallet?, name: String
+    private var frozen: Bool { wallet?.frozen == true }
+    private var base: some View {
+        ZStack {
+            LinearGradient(colors: frozen ? [Color(hex: "#69b9e8"), Color(hex: "#2f86c9"), Color(hex: "#1f5fa6")] : [Color(hex: "#19d3fb"), Color(hex: "#02aee6"), Color(hex: "#0081c6")], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let globe = art("globe") { Image(uiImage: globe).resizable().frame(width: 318, height: 318).position(x: 262, y: 118).opacity(frozen ? 0.22 : 0.2) }
+            RadialGradient(colors: [.white.opacity(0.34), .white.opacity(0)], center: UnitPoint(x: 0.12, y: 0), startRadius: 0, endRadius: 260)
+        }
+    }
+    private var rim: some View { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.08), .black.opacity(0.18)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2) }
+    @ViewBuilder private var frost: some View { if frozen, let i = art("frost") { Image(uiImage: i).resizable() } }
     var body: some View {
-        let w = wallet, sky = w?.frozen == true ? Color(red: 0.55, green: 0.78, blue: 0.85) : SKY, total = w.map { cash($0.total, $0.main) } ?? ""
-        SpinCard(size: CGSize(width: 340, height: 214), radius: 20, edge: Color(red: 0, green: 0.6, blue: 0.77), label: w == nil ? tr("Карта Tripuxa", "Tripuxa card") : tr("Карта Tripuxa, баланс \(total)", "Tripuxa card, balance \(total)"), token: "\(total)|\(w?.spentToday ?? 0)|\(w?.dayLimit ?? -1)|\(w?.frozen ?? false)|\(name)|\(Prefs.lang)", front: {
-            ZStack(alignment: .topLeading) {
-                sky
-                if let globe = Bundle.main.url(forResource: "globe", withExtension: "png").flatMap({ UIImage(contentsOfFile: $0.path) }) { Image(uiImage: globe).resizable().frame(width: 292, height: 292).position(x: 258, y: 108) }
+        let w = wallet
+        SpinCard(size: CGSize(width: 340, height: 214), radius: 20, edge: Color(hex: frozen ? "#bfe3f7" : "#0a86bd"), label: frozen ? tr("Карта Tripuxa, заморожена", "Tripuxa card, frozen") : tr("Карта Tripuxa", "Tripuxa card"), hang: frozen ? art("icicles") : nil, token: "\(frozen)|\(name)|\(w?.tail ?? "")|\(Prefs.lang)", front: {
+            ZStack {
+                base
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Tripuxa").font(.system(size: 19, weight: .heavy))
+                    HStack { Text("Tripuxa").font(.system(size: 22, weight: .heavy)); Spacer(); Image(systemName: "wave.3.right").font(.system(size: 21, weight: .semibold)).opacity(0.9) }
+                    Chip().padding(.top, 18)
                     Spacer()
-                    if w?.frozen == true { Image(systemName: "snowflake").font(.system(size: 34, weight: .medium)).padding(.bottom, 14) }
-                    Text(tr("Тестовая", "Test") + (w.map { " •• \($0.tail)" } ?? "")).font(.system(size: 14, weight: .semibold))
-                    if w != nil { Text(total).font(.system(size: total.count > 13 ? 24 : 32, weight: .bold)).monospacedDigit() }
-                }.padding(20)
-            }.foregroundStyle(INK)
+                    if let w { Text("••••  ••••  ••••  \(w.tail)").font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit().tracking(1).shadow(color: .black.opacity(0.28), radius: 0.5, y: 1) }
+                    HStack(alignment: .lastTextBaseline) { Text(name.isEmpty ? tr("Дорожная карта", "Travel card") : name).lineLimit(1); Spacer(); Text(tr("тестовая", "test card")) }.font(.system(size: 13, weight: .medium)).opacity(0.92).padding(.top, 9)
+                }.padding(.horizontal, 22).padding(.vertical, 19).foregroundStyle(.white)
+                frost
+                rim
+            }
         }, back: {
             ZStack(alignment: .topLeading) {
-                sky
-                INK.frame(height: 40).offset(y: 24)
-                VStack(alignment: .leading, spacing: 1) {
-                    Spacer().frame(height: 62)
-                    if let w {
-                        Text(tr("Сегодня потрачено", "Spent today")).font(.system(size: 14)); Text(cash(w.spentToday, w.main)).font(.system(size: 24, weight: .bold)).monospacedDigit()
-                        if let limit = w.dayLimit { let left = cash(max(0, limit - w.spentToday), w.main); Text(tr("осталось \(left)", "\(left) left")).font(.system(size: 14)) }
-                    } else { Text(tr("Одна карта на все поездки", "One card for every trip")).font(.system(size: 20, weight: .bold)) }
+                base
+                LinearGradient(colors: [Color(white: 0.07), Color(white: 0.2), Color(white: 0.09)], startPoint: .top, endPoint: .bottom).frame(height: 42).offset(y: 24)
+                VStack(alignment: .leading, spacing: 0) {
+                    Spacer().frame(height: 82)
+                    HStack(spacing: 0) { Color.white.opacity(0.92).overlay { VStack(spacing: 5) { ForEach(0..<5, id: \.self) { _ in Color(hex: "#9ed8f0").opacity(0.55).frame(height: 1.5) } } }.frame(width: 210, height: 36); Text("•••").font(.system(size: 16, weight: .bold)).foregroundStyle(Color(white: 0.15)).frame(width: 52, height: 36).background(.white) }
                     Spacer()
-                    HStack { Text(name); Spacer(); Text(tr("Тестовая", "Test")) }.font(.system(size: 14, weight: .semibold))
-                }.padding(20)
-            }.foregroundStyle(INK)
-        }).frame(height: 250).frame(maxWidth: .infinity)
+                    Text(tr("Тестовая карта. Настоящих денег на ней нет.", "Test card. It holds no real money.")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                }.padding(.horizontal, 20).padding(.bottom, 20)
+                frost
+                rim
+            }
+        }).frame(height: frozen ? 318 : 250).frame(maxWidth: .infinity)
     }
 }
 
@@ -51,7 +75,7 @@ struct WalletView: View {
         Page(gap: 20) { if let s = app.wallet { if let w = s.wallet { opened(s, w) } else { closed(s) } } else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 300) } }
             .screen(tr("Кошелёк", "Wallet"), large: true)
             .task { await app.loadWallet() }
-            .tour("pay") { sheet = .pay }.tour("topup") { sheet = .topup }.tour("swap") { sheet = .swap }.tour("op") { op = app.wallet?.ops.first { $0.local != nil } }
+            .tour("pay") { sheet = .pay }.tour("topup") { sheet = .topup }.tour("swap") { sheet = .swap }.tour("frozen") { freeze(true) }.tour("op") { op = app.wallet?.ops.first { $0.local != nil } }
             .refreshable { await app.loadWallet() }
             .sheet(item: $sheet) { which in if let s = app.wallet, let w = s.wallet { switch which {
                 case .topup: TopUpSheet(w: w)
@@ -67,6 +91,7 @@ struct WalletView: View {
     }
     @ViewBuilder private func opened(_ s: WalletState, _ w: Wallet) -> some View {
         Note(TEST())
+        VStack(alignment: .leading, spacing: 2) { Text(cash(w.total, w.main)).font(.system(size: 40, weight: .bold)).monospacedDigit().contentTransition(.numericText()); if w.frozen { Label(tr("Карта заморожена", "The card is frozen"), systemImage: "snowflake").foregroundStyle(Color.accent) } }
         BankCard(wallet: w, name: app.me?.name ?? "")
         HStack(alignment: .top, spacing: 0) {
             act("plus", tr("Пополнить", "Top up")) { sheet = .topup }
@@ -87,7 +112,7 @@ struct WalletView: View {
     private func act(_ icon: String, _ label: String, on: Bool = false, _ run: @escaping () -> Void) -> some View {
         Button { Haptic.tap(); run() } label: { VStack(spacing: 7) { Image(systemName: icon).font(.system(size: 21, weight: .medium)).foregroundStyle(on ? Color.onAccent : Color.accent).frame(width: 54, height: 54).background(on ? Color.accent : Color.surface, in: Circle()); Text(label).font(.footnote.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.75) }.frame(maxWidth: .infinity) }.buttonStyle(Press(scale: 0.93))
     }
-    private func freeze(_ on: Bool) { Task { do { try await app.wallet("PATCH", "", ["frozen": on]); app.say(on ? tr("Карта заморожена. Оплата не пройдёт.", "The card is frozen. Payments will not go through.") : tr("Карта снова работает", "The card works again")) } catch { app.say(error) } } }
+    private func freeze(_ on: Bool) { Task { do { let next = try await API.call("PATCH", "/wallet", ["frozen": on], as: WalletState.self); withAnimation(.spring(duration: 0.55)) { app.wallet = next }; Haptic.good(); app.say(on ? tr("Карта заморожена. Оплата не пройдёт.", "The card is frozen. Payments will not go through.") : tr("Карта снова работает", "The card works again")) } catch { app.say(error) } } }
     @ViewBuilder private func closed(_ s: WalletState) -> some View {
         BankCard(wallet: nil, name: "")
         VStack(spacing: 8) { Text(tr("Одна карта на все поездки", "One card for every trip")).font(.title2.bold()); Text(s.mode == "soon" ? tr("Карту выпустит банк-партнёр. Пока она не готова, можно встать в список ожидания.", "A partner bank will issue the card. It is not ready yet, but you can join the waiting list.") : tr("Пополняйте в своей валюте, платите в местной и сразу видите, сколько ушло на поездку.", "Top up in your currency, pay in the local one and see what each trip costs.")).foregroundStyle(.secondary) }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
@@ -213,7 +238,7 @@ private struct AmountField: View {
 @MainActor private func codes(_ app: AppModel, _ first: [String]) -> [String] { (first + CURRENCIES + app.rates.keys.sorted()).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.filter { app.rates.isEmpty || app.rates[$0] != nil } }
 @MainActor private func convert(_ app: AppModel, _ n: Double, _ from: String, _ to: String) -> Double? { if from == to { return n }; guard let a = app.rates[from], let b = app.rates[to] else { return nil }; return n / a * b }
 private let NO_RATES = { tr("Курс сейчас недоступен. Попробуйте позже.", "Rates are unavailable right now. Try again later.") }
-private let MID = { API.live ? tr("Среднерыночный курс, обновляется раз в день. У банка он будет немного другим.", "Mid-market rate, updated daily. A bank’s rate will differ slightly.") : tr("Макет: курс примерный.", "Mock-up: rates are approximate.") }
+private let MID = { UserDefaults.standard.object(forKey: "ratesAt") != nil || API.live ? tr("Среднерыночный курс, обновляется раз в день. У банка он будет немного другим.", "Mid-market rate, updated daily. A bank’s rate will differ slightly.") : tr("Нет связи, поэтому курс примерный.", "You are offline, so rates are approximate.") }
 
 private struct TopUpSheet: View {
     @Environment(AppModel.self) private var app
