@@ -1,0 +1,37 @@
+name: Места городов
+# Рестораны, отели и достопримечательности городов из scripts/popular.json. Готовые файлы лежат в ветке places, приложение берёт их оттуда
+on:
+  workflow_dispatch:
+    inputs:
+      fresh: {description: 'Собрать всё заново', type: boolean, default: false}
+permissions:
+  contents: write
+concurrency: {group: places}
+jobs:
+  places:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env: {LIST: /tmp/places, SIZE: '20', UPSTREAM_USER_AGENT: 'travel-app-dev/0.1 (testing)'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: pip install -q pyarrow
+      - name: Собранное раньше
+        if: ${{ !inputs.fresh }}
+        run: |
+          mkdir -p $LIST; git fetch -q --depth 1 origin places || exit 0
+          git archive FETCH_HEAD | tar -x -C $LIST
+      # Каждые двадцать городов публикуются сразу, следующий запуск продолжает с места остановки
+      - name: Собрать
+        run: |
+          publish() { (cd $LIST; rm -rf .git; git init -q -b places
+            git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -A; git commit -qm 'Места [skip ci]'
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" places; rm -rf .git); }
+          while :; do
+            code=0; python3 -u scripts/build-places.py || code=$?
+            [ $code = 3 ] && break
+            [ $code = 0 ] || exit $code
+            publish; rm -f .geo-cache/places/overture-*
+          done

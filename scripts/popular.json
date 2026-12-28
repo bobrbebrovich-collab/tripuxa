@@ -1,0 +1,2514 @@
+[
+{
+"slug": "50388",
+"en": "London",
+"cc": "GB",
+"lat": 51.5085,
+"lon": -0.1257,
+"own": []
+},
+{
+"slug": "122795",
+"en": "New York City",
+"cc": "US",
+"lat": 40.7143,
+"lon": -74.006,
+"own": []
+},
+{
+"slug": "32653",
+"en": "Barcelona",
+"cc": "ES",
+"lat": 41.3888,
+"lon": 2.159,
+"own": []
+},
+{
+"slug": "32",
+"en": "Dubai",
+"cc": "AE",
+"lat": 25.0657,
+"lon": 55.1713,
+"own": []
+},
+{
+"slug": "24053",
+"en": "Berlin",
+"cc": "DE",
+"lat": 52.5244,
+"lon": 13.4105,
+"own": []
+},
+{
+"slug": "140142",
+"en": "Milan",
+"cc": "IT",
+"lat": 45.4643,
+"lon": 9.1895,
+"own": []
+},
+{
+"slug": "77340",
+"en": "Amsterdam",
+"cc": "NL",
+"lat": 52.374,
+"lon": 4.8897,
+"own": []
+},
+{
+"slug": "3681",
+"en": "Vienna",
+"cc": "AT",
+"lat": 48.2085,
+"lon": 16.3721,
+"own": []
+},
+{
+"slug": "55263",
+"en": "Budapest",
+"cc": "HU",
+"lat": 47.4984,
+"lon": 19.0404,
+"own": []
+},
+{
+"slug": "106650",
+"en": "Phuket",
+"cc": "TH",
+"lat": 7.8906,
+"lon": 98.3981,
+"own": []
+},
+{
+"slug": "138563",
+"en": "Florence",
+"cc": "IT",
+"lat": 43.7792,
+"lon": 11.2463,
+"own": []
+},
+{
+"slug": "35186",
+"en": "Madrid",
+"cc": "ES",
+"lat": 40.4165,
+"lon": -3.7026,
+"own": []
+},
+{
+"slug": "153786",
+"en": "Istanbul",
+"cc": "TR",
+"lat": 41.01,
+"lon": 28.9603,
+"own": []
+},
+{
+"slug": "65498",
+"en": "Seoul",
+"cc": "KR",
+"lat": 37.566,
+"lon": 126.9784,
+"own": []
+},
+{
+"slug": "99972",
+"en": "Moscow",
+"cc": "RU",
+"lat": 55.7522,
+"lon": 37.6156,
+"own": []
+},
+{
+"slug": "52515",
+"en": "Athens",
+"cc": "GR",
+"lat": 37.9838,
+"lon": 23.7278,
+"own": []
+},
+{
+"slug": "64214",
+"en": "Osaka",
+"cc": "JP",
+"lat": 34.6937,
+"lon": 135.5022,
+"own": []
+},
+{
+"slug": "89425",
+"en": "Porto",
+"cc": "PT",
+"lat": 41.1496,
+"lon": -8.611,
+"own": []
+},
+{
+"slug": "130195",
+"en": "Da Nang",
+"cc": "VN",
+"lat": 16.0678,
+"lon": 108.2208,
+"own": []
+},
+{
+"slug": "130576",
+"en": "Nha Trang",
+"cc": "VN",
+"lat": 12.2451,
+"lon": 109.1943,
+"own": []
+},
+{
+"slug": "76497",
+"en": "Kuala Lumpur",
+"cc": "MY",
+"lat": 3.1412,
+"lon": 101.6865,
+"own": []
+},
+{
+"slug": "19332",
+"en": "Beijing",
+"cc": "CN",
+"lat": 39.9075,
+"lon": 116.3972,
+"own": []
+},
+{
+"slug": "g1796236",
+"en": "Shanghai",
+"cc": "CN",
+"lat": 31.2222,
+"lon": 121.4581,
+"own": []
+},
+{
+"slug": "9000001",
+"en": "Hong Kong",
+"cc": "HK",
+"lat": 22.2783,
+"lon": 114.1747,
+"own": []
+},
+{
+"slug": "65607",
+"en": "Almaty",
+"cc": "KZ",
+"lat": 43.2567,
+"lon": 76.9286,
+"own": []
+},
+{
+"slug": "12",
+"en": "Abu Dhabi",
+"cc": "AE",
+"lat": 24.4136,
+"lon": 54.4329,
+"own": []
+},
+{
+"slug": "44587",
+"en": "Nice",
+"cc": "FR",
+"lat": 43.7031,
+"lon": 7.2661,
+"own": []
+},
+{
+"slug": "g3201047",
+"en": "Dubrovnik",
+"cc": "HR",
+"lat": 42.6412,
+"lon": 18.1091,
+"own": []
+},
+{
+"slug": "31802",
+"en": "Cairo",
+"cc": "EG",
+"lat": 30.0626,
+"lon": 31.2497,
+"own": []
+},
+{
+"slug": "31817",
+"en": "Hurghada",
+"cc": "EG",
+"lat": 27.2574,
+"lon": 33.8129,
+"own": []
+},
+{
+"slug": "52053",
+"en": "Batumi",
+"cc": "GE",
+"lat": 41.6423,
+"lon": 41.6339,
+"own": []
+},
+{
+"slug": "15989",
+"en": "Minsk",
+"cc": "BY",
+"lat": 53.9,
+"lon": 27.5667,
+"own": []
+},
+{
+"slug": "8052",
+"en": "Baku",
+"cc": "AZ",
+"lat": 40.3777,
+"lon": 49.892,
+"own": []
+},
+{
+"slug": "98787",
+"en": "Kaliningrad",
+"cc": "RU",
+"lat": 54.7065,
+"lon": 20.511,
+"own": []
+},
+{
+"slug": "102330",
+"en": "Vladivostok",
+"cc": "RU",
+"lat": 43.1056,
+"lon": 131.8735,
+"own": []
+},
+{
+"slug": "27540",
+"en": "Munich",
+"cc": "DE",
+"lat": 48.1374,
+"lon": 11.5755,
+"own": []
+},
+{
+"slug": "86763",
+"en": "Kraków",
+"cc": "PL",
+"lat": 50.0726,
+"lon": 19.9325,
+"own": []
+},
+{
+"slug": "88480",
+"en": "Warsaw",
+"cc": "PL",
+"lat": 52.2298,
+"lon": 21.0118,
+"own": []
+},
+{
+"slug": "120784",
+"en": "Los Angeles",
+"cc": "US",
+"lat": 34.0522,
+"lon": -118.2437,
+"own": []
+},
+{
+"slug": "125809",
+"en": "San Francisco",
+"cc": "US",
+"lat": 37.7749,
+"lon": -122.4194,
+"own": []
+},
+{
+"slug": "121746",
+"en": "Miami",
+"cc": "US",
+"lat": 25.7743,
+"lon": -80.1937,
+"own": []
+},
+{
+"slug": "120163",
+"en": "Las Vegas",
+"cc": "US",
+"lat": 36.175,
+"lon": -115.1372,
+"own": []
+},
+{
+"slug": "68787",
+"en": "Cancún",
+"cc": "MX",
+"lat": 21.1743,
+"lon": -86.8466,
+"own": []
+},
+{
+"slug": "14309",
+"en": "Rio de Janeiro",
+"cc": "BR",
+"lat": -22.9111,
+"lon": -43.2056,
+"own": []
+},
+{
+"slug": "g3435910",
+"en": "Buenos Aires",
+"cc": "AR",
+"lat": -34.6131,
+"lon": -58.3772,
+"own": []
+},
+{
+"slug": "7408",
+"en": "Sydney",
+"cc": "AU",
+"lat": -33.8678,
+"lon": 151.2073,
+"own": []
+},
+{
+"slug": "131059",
+"en": "Cape Town",
+"cc": "ZA",
+"lat": -33.9258,
+"lon": 18.4232,
+"own": []
+},
+{
+"slug": "67935",
+"en": "Male",
+"cc": "MV",
+"lat": 4.1752,
+"lon": 73.5092,
+"own": []
+},
+{
+"slug": "66461",
+"en": "Colombo",
+"cc": "LK",
+"lat": 6.9355,
+"lon": 79.8487,
+"own": []
+},
+{
+"slug": "131679",
+"en": "Delhi",
+"cc": "IN",
+"lat": 28.6519,
+"lon": 77.2315,
+"own": []
+},
+{
+"slug": "133024",
+"en": "Mumbai",
+"cc": "IN",
+"lat": 19.0728,
+"lon": 72.8826,
+"own": []
+},
+{
+"slug": "130005",
+"en": "Tashkent",
+"cc": "UZ",
+"lat": 41.2647,
+"lon": 69.2163,
+"own": []
+},
+{
+"slug": "129909",
+"en": "Bukhara",
+"cc": "UZ",
+"lat": 39.7747,
+"lon": 64.4286,
+"own": []
+},
+{
+"slug": "57564",
+"en": "Tel Aviv",
+"cc": "IL",
+"lat": 32.0809,
+"lon": 34.7806,
+"own": []
+},
+{
+"slug": "89864",
+"en": "Doha",
+"cc": "QA",
+"lat": 25.2855,
+"lon": 51.531,
+"own": []
+},
+{
+"slug": "103758",
+"en": "Stockholm",
+"cc": "SE",
+"lat": 59.3326,
+"lon": 18.0649,
+"own": []
+},
+{
+"slug": "30620",
+"en": "Copenhagen",
+"cc": "DK",
+"lat": 55.6761,
+"lon": 12.5683,
+"own": []
+},
+{
+"slug": "135206",
+"en": "Reykjavík",
+"cc": "IS",
+"lat": 64.1355,
+"lon": -21.8954,
+"own": []
+},
+{
+"slug": "57223",
+"en": "Dublin",
+"cc": "IE",
+"lat": 53.3331,
+"lon": -6.2489,
+"own": []
+},
+{
+"slug": "49441",
+"en": "Edinburgh",
+"cc": "GB",
+"lat": 55.9521,
+"lon": -3.1965,
+"own": []
+},
+{
+"slug": "43678",
+"en": "Lyon",
+"cc": "FR",
+"lat": 45.7485,
+"lon": 4.8467,
+"own": []
+},
+{
+"slug": "43883",
+"en": "Marseille",
+"cc": "FR",
+"lat": 43.297,
+"lon": 5.3811,
+"own": []
+},
+{
+"slug": "40136",
+"en": "Bordeaux",
+"cc": "FR",
+"lat": 44.8404,
+"lon": -0.5805,
+"own": []
+},
+{
+"slug": "47110",
+"en": "Strasbourg",
+"cc": "FR",
+"lat": 48.5839,
+"lon": 7.7455,
+"own": []
+},
+{
+"slug": "47316",
+"en": "Toulouse",
+"cc": "FR",
+"lat": 43.6043,
+"lon": 1.4437,
+"own": []
+},
+{
+"slug": "40512",
+"en": "Cannes",
+"cc": "FR",
+"lat": 43.5513,
+"lon": 7.0127,
+"own": []
+},
+{
+"slug": "166602",
+"en": "Manchester",
+"cc": "GB",
+"lat": 53.4809,
+"lon": -2.2374,
+"own": []
+},
+{
+"slug": "50337",
+"en": "Liverpool",
+"cc": "GB",
+"lat": 53.4106,
+"lon": -2.9779,
+"own": []
+},
+{
+"slug": "48521",
+"en": "Birmingham",
+"cc": "GB",
+"lat": 52.4814,
+"lon": -1.8998,
+"own": []
+},
+{
+"slug": "49650",
+"en": "Glasgow",
+"cc": "GB",
+"lat": 55.8651,
+"lon": -4.2576,
+"own": []
+},
+{
+"slug": "37816",
+"en": "Valencia",
+"cc": "ES",
+"lat": 39.4697,
+"lon": -0.3774,
+"own": []
+},
+{
+"slug": "37239",
+"en": "Sevilla",
+"cc": "ES",
+"lat": 37.3828,
+"lon": -5.9732,
+"own": []
+},
+{
+"slug": "35703",
+"en": "Málaga",
+"cc": "ES",
+"lat": 36.7202,
+"lon": -4.4203,
+"own": []
+},
+{
+"slug": "36027",
+"en": "Palma",
+"cc": "ES",
+"lat": 39.5694,
+"lon": 2.6502,
+"own": []
+},
+{
+"slug": "203263",
+"en": "Granada",
+"cc": "ES",
+"lat": 37.175,
+"lon": -3.6,
+"own": []
+},
+{
+"slug": "152158",
+"en": "Alicante",
+"cc": "ES",
+"lat": 38.3458,
+"lon": -0.4909,
+"own": []
+},
+{
+"slug": "32895",
+"en": "Bilbao",
+"cc": "ES",
+"lat": 43.2627,
+"lon": -2.9253,
+"own": []
+},
+{
+"slug": "153198",
+"en": "Las Palmas de Gran Canaria",
+"cc": "ES",
+"lat": 28.1235,
+"lon": -15.4363,
+"own": []
+},
+{
+"slug": "89245",
+"en": "Lisbon",
+"cc": "PT",
+"lat": 38.7263,
+"lon": -9.1484,
+"own": []
+},
+{
+"slug": "89167",
+"en": "Faro",
+"cc": "PT",
+"lat": 37.0187,
+"lon": -7.9272,
+"own": []
+},
+{
+"slug": "140713",
+"en": "Naples",
+"cc": "IT",
+"lat": 40.8522,
+"lon": 14.2681,
+"own": []
+},
+{
+"slug": "61822",
+"en": "Venice",
+"cc": "IT",
+"lat": 45.4371,
+"lon": 12.3326,
+"own": []
+},
+{
+"slug": "61575",
+"en": "Turin",
+"cc": "IT",
+"lat": 45.0705,
+"lon": 7.6868,
+"own": []
+},
+{
+"slug": "136107",
+"en": "Bologna",
+"cc": "IT",
+"lat": 44.4667,
+"lon": 11.4333,
+"own": []
+},
+{
+"slug": "61863",
+"en": "Verona",
+"cc": "IT",
+"lat": 45.4299,
+"lon": 10.9844,
+"own": []
+},
+{
+"slug": "58240",
+"en": "Palermo",
+"cc": "IT",
+"lat": 38.1157,
+"lon": 13.3613,
+"own": []
+},
+{
+"slug": "59385",
+"en": "Rimini",
+"cc": "IT",
+"lat": 44.0575,
+"lon": 12.5653,
+"own": []
+},
+{
+"slug": "135853",
+"en": "Bari",
+"cc": "IT",
+"lat": 41.1253,
+"lon": 16.8667,
+"own": []
+},
+{
+"slug": "137391",
+"en": "Catania",
+"cc": "IT",
+"lat": 37.5027,
+"lon": 15.0873,
+"own": []
+},
+{
+"slug": "25866",
+"en": "Hamburg",
+"cc": "DE",
+"lat": 53.5753,
+"lon": 10.0153,
+"own": []
+},
+{
+"slug": "25222",
+"en": "Frankfurt am Main",
+"cc": "DE",
+"lat": 50.1155,
+"lon": 8.6842,
+"own": []
+},
+{
+"slug": "26818",
+"en": "Köln",
+"cc": "DE",
+"lat": 50.9333,
+"lon": 6.95,
+"own": []
+},
+{
+"slug": "24768",
+"en": "Dresden",
+"cc": "DE",
+"lat": 51.0509,
+"lon": 13.7383,
+"own": []
+},
+{
+"slug": "29444",
+"en": "Stuttgart",
+"cc": "DE",
+"lat": 48.7823,
+"lon": 9.177,
+"own": []
+},
+{
+"slug": "24817",
+"en": "Düsseldorf",
+"cc": "DE",
+"lat": 51.2217,
+"lon": 6.7762,
+"own": []
+},
+{
+"slug": "3234",
+"en": "Salzburg",
+"cc": "AT",
+"lat": 47.7994,
+"lon": 13.044,
+"own": []
+},
+{
+"slug": "2360",
+"en": "Innsbruck",
+"cc": "AT",
+"lat": 47.2627,
+"lon": 11.3945,
+"own": []
+},
+{
+"slug": "18809",
+"en": "Zürich",
+"cc": "CH",
+"lat": 47.3667,
+"lon": 8.55,
+"own": []
+},
+{
+"slug": "17827",
+"en": "Geneva",
+"cc": "CH",
+"lat": 46.2022,
+"lon": 6.1457,
+"own": []
+},
+{
+"slug": "149129",
+"en": "Basel",
+"cc": "CH",
+"lat": 47.5547,
+"lon": 7.5906,
+"own": []
+},
+{
+"slug": "17462",
+"en": "Bern",
+"cc": "CH",
+"lat": 46.9481,
+"lon": 7.4474,
+"own": []
+},
+{
+"slug": "18106",
+"en": "Luzern",
+"cc": "CH",
+"lat": 47.0505,
+"lon": 8.3064,
+"own": []
+},
+{
+"slug": "78642",
+"en": "Rotterdam",
+"cc": "NL",
+"lat": 51.9225,
+"lon": 4.4792,
+"own": []
+},
+{
+"slug": "8693",
+"en": "Brussels",
+"cc": "BE",
+"lat": 50.8505,
+"lon": 4.3488,
+"own": []
+},
+{
+"slug": "8691",
+"en": "Brugge",
+"cc": "BE",
+"lat": 51.2089,
+"lon": 3.2242,
+"own": []
+},
+{
+"slug": "g2803138",
+"en": "Antwerp",
+"cc": "BE",
+"lat": 51.2205,
+"lon": 4.4003,
+"own": []
+},
+{
+"slug": "66801",
+"en": "Luxembourg",
+"cc": "LU",
+"lat": 49.6117,
+"lon": 6.13,
+"own": []
+},
+{
+"slug": "22970",
+"en": "Prague",
+"cc": "CZ",
+"lat": 50.088,
+"lon": 14.4208,
+"own": []
+},
+{
+"slug": "22166",
+"en": "Brno",
+"cc": "CZ",
+"lat": 49.1952,
+"lon": 16.608,
+"own": []
+},
+{
+"slug": "22498",
+"en": "Karlovy Vary",
+"cc": "CZ",
+"lat": 50.2327,
+"lon": 12.8712,
+"own": []
+},
+{
+"slug": "86291",
+"en": "Gdańsk",
+"cc": "PL",
+"lat": 54.352,
+"lon": 18.6464,
+"own": []
+},
+{
+"slug": "88604",
+"en": "Wrocław",
+"cc": "PL",
+"lat": 51.1081,
+"lon": 17.0386,
+"own": []
+},
+{
+"slug": "87774",
+"en": "Poznań",
+"cc": "PL",
+"lat": 52.4069,
+"lon": 16.9299,
+"own": []
+},
+{
+"slug": "104374",
+"en": "Bratislava",
+"cc": "SK",
+"lat": 48.1482,
+"lon": 17.1067,
+"own": []
+},
+{
+"slug": "104169",
+"en": "Ljubljana",
+"cc": "SI",
+"lat": 46.0511,
+"lon": 14.5051,
+"own": []
+},
+{
+"slug": "55004",
+"en": "Zagreb",
+"cc": "HR",
+"lat": 45.8144,
+"lon": 15.978,
+"own": []
+},
+{
+"slug": "54904",
+"en": "Split",
+"cc": "HR",
+"lat": 43.5089,
+"lon": 16.4392,
+"own": []
+},
+{
+"slug": "165467",
+"en": "Belgrade",
+"cc": "RS",
+"lat": 44.804,
+"lon": 20.4651,
+"own": []
+},
+{
+"slug": "67364",
+"en": "Podgorica",
+"cc": "ME",
+"lat": 42.4411,
+"lon": 19.2636,
+"own": []
+},
+{
+"slug": "g3203106",
+"en": "Budva",
+"cc": "ME",
+"lat": 42.2872,
+"lon": 18.8392,
+"own": []
+},
+{
+"slug": "271",
+"en": "Tirana",
+"cc": "AL",
+"lat": 41.3275,
+"lon": 19.8189,
+"own": []
+},
+{
+"slug": "8380",
+"en": "Sarajevo",
+"cc": "BA",
+"lat": 43.8486,
+"lon": 18.3564,
+"own": []
+},
+{
+"slug": "67526",
+"en": "Skopje",
+"cc": "MK",
+"lat": 41.9965,
+"lon": 21.4314,
+"own": []
+},
+{
+"slug": "9701",
+"en": "Sofia",
+"cc": "BG",
+"lat": 42.6975,
+"lon": 23.3241,
+"own": []
+},
+{
+"slug": "9735",
+"en": "Varna",
+"cc": "BG",
+"lat": 43.2074,
+"lon": 27.9167,
+"own": []
+},
+{
+"slug": "9292",
+"en": "Burgas",
+"cc": "BG",
+"lat": 42.5061,
+"lon": 27.4678,
+"own": []
+},
+{
+"slug": "90347",
+"en": "Bucharest",
+"cc": "RO",
+"lat": 44.4323,
+"lon": 26.1063,
+"own": []
+},
+{
+"slug": "90771",
+"en": "Cluj-Napoca",
+"cc": "RO",
+"lat": 46.7667,
+"lon": 23.6,
+"own": []
+},
+{
+"slug": "53278",
+"en": "Thessaloníki",
+"cc": "GR",
+"lat": 40.6436,
+"lon": 22.9309,
+"own": []
+},
+{
+"slug": "52666",
+"en": "Irákleion",
+"cc": "GR",
+"lat": 35.3279,
+"lon": 25.1434,
+"own": []
+},
+{
+"slug": "53203",
+"en": "Rhodes",
+"cc": "GR",
+"lat": 36.4356,
+"lon": 28.222,
+"own": []
+},
+{
+"slug": "22055",
+"en": "Limassol",
+"cc": "CY",
+"lat": 34.6841,
+"lon": 33.0379,
+"own": []
+},
+{
+"slug": "22051",
+"en": "Larnaca",
+"cc": "CY",
+"lat": 34.9229,
+"lon": 33.6233,
+"own": []
+},
+{
+"slug": "22071",
+"en": "Paphos",
+"cc": "CY",
+"lat": 34.7768,
+"lon": 32.4245,
+"own": []
+},
+{
+"slug": "67815",
+"en": "Valletta",
+"cc": "MT",
+"lat": 35.8997,
+"lon": 14.5147,
+"own": []
+},
+{
+"slug": "103245",
+"en": "Gothenburg",
+"cc": "SE",
+"lat": 57.7072,
+"lon": 11.9668,
+"own": []
+},
+{
+"slug": "79425",
+"en": "Oslo",
+"cc": "NO",
+"lat": 59.9127,
+"lon": 10.7461,
+"own": []
+},
+{
+"slug": "79069",
+"en": "Bergen",
+"cc": "NO",
+"lat": 60.392,
+"lon": 5.328,
+"own": []
+},
+{
+"slug": "38770",
+"en": "Helsinki",
+"cc": "FI",
+"lat": 60.1695,
+"lon": 24.9354,
+"own": []
+},
+{
+"slug": "31716",
+"en": "Tallinn",
+"cc": "EE",
+"lat": 59.437,
+"lon": 24.7535,
+"own": []
+},
+{
+"slug": "66948",
+"en": "Riga",
+"cc": "LV",
+"lat": 56.946,
+"lon": 24.1059,
+"own": []
+},
+{
+"slug": "66703",
+"en": "Vilnius",
+"cc": "LT",
+"lat": 54.6892,
+"lon": 25.2798,
+"own": []
+},
+{
+"slug": "109897",
+"en": "Kyiv",
+"cc": "UA",
+"lat": 50.4547,
+"lon": 30.5238,
+"own": []
+},
+{
+"slug": "109948",
+"en": "Lviv",
+"cc": "UA",
+"lat": 49.8383,
+"lon": 24.0232,
+"own": []
+},
+{
+"slug": "110177",
+"en": "Odesa",
+"cc": "UA",
+"lat": 46.4775,
+"lon": 30.7326,
+"own": []
+},
+{
+"slug": "67285",
+"en": "Chisinau",
+"cc": "MD",
+"lat": 47.0056,
+"lon": 28.8575,
+"own": []
+},
+{
+"slug": "15833",
+"en": "Brest",
+"cc": "BY",
+"lat": 52.0975,
+"lon": 23.6878,
+"own": []
+},
+{
+"slug": "15905",
+"en": "Hrodna",
+"cc": "BY",
+"lat": 53.6884,
+"lon": 23.8258,
+"own": []
+},
+{
+"slug": "16105",
+"en": "Vitebsk",
+"cc": "BY",
+"lat": 55.1904,
+"lon": 30.2049,
+"own": []
+},
+{
+"slug": "15895",
+"en": "Homyel'",
+"cc": "BY",
+"lat": 52.4345,
+"lon": 30.9754,
+"own": []
+},
+{
+"slug": "g625665",
+"en": "Mahilyow",
+"cc": "BY",
+"lat": 53.9088,
+"lon": 30.3404,
+"own": []
+},
+{
+"slug": "101074",
+"en": "Saint Petersburg",
+"cc": "RU",
+"lat": 59.9386,
+"lon": 30.3141,
+"own": []
+},
+{
+"slug": "98926",
+"en": "Kazan",
+"cc": "RU",
+"lat": 55.7887,
+"lon": 49.1221,
+"own": []
+},
+{
+"slug": "101429",
+"en": "Sochi",
+"cc": "RU",
+"lat": 43.5992,
+"lon": 39.7257,
+"own": []
+},
+{
+"slug": "102527",
+"en": "Yekaterinburg",
+"cc": "RU",
+"lat": 56.8519,
+"lon": 60.6122,
+"own": []
+},
+{
+"slug": "100302",
+"en": "Novosibirsk",
+"cc": "RU",
+"lat": 55.0415,
+"lon": 82.9346,
+"own": []
+},
+{
+"slug": "100173",
+"en": "Nizhniy Novgorod",
+"cc": "RU",
+"lat": 56.3287,
+"lon": 44.002,
+"own": []
+},
+{
+"slug": "105869",
+"en": "Irkutsk",
+"cc": "RU",
+"lat": 52.2978,
+"lon": 104.2964,
+"own": []
+},
+{
+"slug": "101085",
+"en": "Samara",
+"cc": "RU",
+"lat": 53.2001,
+"lon": 50.15,
+"own": []
+},
+{
+"slug": "101007",
+"en": "Rostov-on-Don",
+"cc": "RU",
+"lat": 47.2313,
+"lon": 39.7233,
+"own": []
+},
+{
+"slug": "99300",
+"en": "Krasnodar",
+"cc": "RU",
+"lat": 45.0448,
+"lon": 38.976,
+"own": []
+},
+{
+"slug": "99343",
+"en": "Krasnoyarsk",
+"cc": "RU",
+"lat": 56.0184,
+"lon": 92.8672,
+"own": []
+},
+{
+"slug": "102025",
+"en": "Ufa",
+"cc": "RU",
+"lat": 54.7431,
+"lon": 55.9678,
+"own": []
+},
+{
+"slug": "100009",
+"en": "Murmansk",
+"cc": "RU",
+"lat": 68.9792,
+"lon": 33.0925,
+"own": []
+},
+{
+"slug": "99743",
+"en": "Makhachkala",
+"cc": "RU",
+"lat": 42.9764,
+"lon": 47.5024,
+"own": []
+},
+{
+"slug": "146936",
+"en": "Volgograd",
+"cc": "RU",
+"lat": 48.7,
+"lon": 44.4833,
+"own": []
+},
+{
+"slug": "102499",
+"en": "Yaroslavl",
+"cc": "RU",
+"lat": 57.6299,
+"lon": 39.8737,
+"own": []
+},
+{
+"slug": "101690",
+"en": "Suzdal’",
+"cc": "RU",
+"lat": 56.4227,
+"lon": 40.4467,
+"own": []
+},
+{
+"slug": "100909",
+"en": "Pyatigorsk",
+"cc": "RU",
+"lat": 44.0486,
+"lon": 43.0594,
+"own": []
+},
+{
+"slug": "65737",
+"en": "Astana",
+"cc": "KZ",
+"lat": 51.1801,
+"lon": 71.446,
+"own": []
+},
+{
+"slug": "g1518980",
+"en": "Shymkent",
+"cc": "KZ",
+"lat": 42.3099,
+"lon": 69.6004,
+"own": []
+},
+{
+"slug": "65604",
+"en": "Aktau",
+"cc": "KZ",
+"lat": 43.65,
+"lon": 51.1667,
+"own": []
+},
+{
+"slug": "129995",
+"en": "Samarkand",
+"cc": "UZ",
+"lat": 39.6542,
+"lon": 66.9597,
+"own": []
+},
+{
+"slug": "64891",
+"en": "Bishkek",
+"cc": "KG",
+"lat": 42.87,
+"lon": 74.59,
+"own": []
+},
+{
+"slug": "64920",
+"en": "Osh",
+"cc": "KG",
+"lat": 40.5283,
+"lon": 72.7985,
+"own": []
+},
+{
+"slug": "160121",
+"en": "Dushanbe",
+"cc": "TJ",
+"lat": 38.5367,
+"lon": 68.78,
+"own": []
+},
+{
+"slug": "52126",
+"en": "Tbilisi",
+"cc": "GE",
+"lat": 41.6941,
+"lon": 44.8337,
+"own": []
+},
+{
+"slug": "52086",
+"en": "Kutaisi",
+"cc": "GE",
+"lat": 42.2679,
+"lon": 42.6946,
+"own": []
+},
+{
+"slug": "581",
+"en": "Yerevan",
+"cc": "AM",
+"lat": 40.1811,
+"lon": 44.5136,
+"own": []
+},
+{
+"slug": "406",
+"en": "Gyumri",
+"cc": "AM",
+"lat": 40.7942,
+"lon": 43.8453,
+"own": []
+},
+{
+"slug": "153922",
+"en": "Antalya",
+"cc": "TR",
+"lat": 36.9081,
+"lon": 30.6956,
+"own": []
+},
+{
+"slug": "153787",
+"en": "Ankara",
+"cc": "TR",
+"lat": 39.9358,
+"lon": 32.8387,
+"own": []
+},
+{
+"slug": "153785",
+"en": "İzmir",
+"cc": "TR",
+"lat": 38.4127,
+"lon": 27.1384,
+"own": []
+},
+{
+"slug": "107365",
+"en": "Bodrum",
+"cc": "TR",
+"lat": 37.065,
+"lon": 27.4982,
+"own": []
+},
+{
+"slug": "107122",
+"en": "Alanya",
+"cc": "TR",
+"lat": 36.5438,
+"lon": 31.9998,
+"own": []
+},
+{
+"slug": "108160",
+"en": "Marmaris",
+"cc": "TR",
+"lat": 36.855,
+"lon": 28.2742,
+"own": []
+},
+{
+"slug": "107640",
+"en": "Fethiye",
+"cc": "TR",
+"lat": 36.6404,
+"lon": 29.1276,
+"own": []
+},
+{
+"slug": "108282",
+"en": "Trabzon",
+"cc": "TR",
+"lat": 41,
+"lon": 39.7167,
+"own": []
+},
+{
+"slug": "46",
+"en": "Sharjah",
+"cc": "AE",
+"lat": 25.3374,
+"lon": 55.4121,
+"own": []
+},
+{
+"slug": "g291074",
+"en": "Ras Al Khaimah",
+"cc": "AE",
+"lat": 25.7895,
+"lon": 55.9432,
+"own": []
+},
+{
+"slug": "79941",
+"en": "Muscat",
+"cc": "OM",
+"lat": 23.5841,
+"lon": 58.4078,
+"own": []
+},
+{
+"slug": "102874",
+"en": "Riyadh",
+"cc": "SA",
+"lat": 24.6877,
+"lon": 46.7219,
+"own": []
+},
+{
+"slug": "102858",
+"en": "Jeddah",
+"cc": "SA",
+"lat": 21.5424,
+"lon": 39.198,
+"own": []
+},
+{
+"slug": "9760",
+"en": "Manama",
+"cc": "BH",
+"lat": 26.2279,
+"lon": 50.5857,
+"own": []
+},
+{
+"slug": "65572",
+"en": "Al Aḩmadī",
+"cc": "KW",
+"lat": 29.0769,
+"lon": 48.0839,
+"own": []
+},
+{
+"slug": "63141",
+"en": "Amman",
+"cc": "JO",
+"lat": 31.9552,
+"lon": 35.945,
+"own": []
+},
+{
+"slug": "63142",
+"en": "Aqaba",
+"cc": "JO",
+"lat": 29.5267,
+"lon": 35.0078,
+"own": []
+},
+{
+"slug": "57484",
+"en": "Jerusalem",
+"cc": "IL",
+"lat": 31.769,
+"lon": 35.2163,
+"own": []
+},
+{
+"slug": "57474",
+"en": "Haifa",
+"cc": "IL",
+"lat": 32.8184,
+"lon": 34.9885,
+"own": []
+},
+{
+"slug": "65936",
+"en": "Beirut",
+"cc": "LB",
+"lat": 33.8933,
+"lon": 35.5016,
+"own": []
+},
+{
+"slug": "31862",
+"en": "Sharm el-Sheikh",
+"cc": "EG",
+"lat": 27.9158,
+"lon": 34.3299,
+"own": []
+},
+{
+"slug": "31787",
+"en": "Alexandria",
+"cc": "EG",
+"lat": 31.2018,
+"lon": 29.9158,
+"own": []
+},
+{
+"slug": "31832",
+"en": "Luxor",
+"cc": "EG",
+"lat": 25.6989,
+"lon": 32.6421,
+"own": []
+},
+{
+"slug": "67159",
+"en": "Marrakesh",
+"cc": "MA",
+"lat": 31.6342,
+"lon": -7.9999,
+"own": []
+},
+{
+"slug": "67098",
+"en": "Casablanca",
+"cc": "MA",
+"lat": 33.5884,
+"lon": -7.5579,
+"own": []
+},
+{
+"slug": "g2548885",
+"en": "Fes",
+"cc": "MA",
+"lat": 34.0331,
+"lon": -5.0003,
+"own": []
+},
+{
+"slug": "67046",
+"en": "Agadir",
+"cc": "MA",
+"lat": 30.4202,
+"lon": -9.5982,
+"own": []
+},
+{
+"slug": "67235",
+"en": "Tangier",
+"cc": "MA",
+"lat": 35.7673,
+"lon": -5.7998,
+"own": []
+},
+{
+"slug": "107039",
+"en": "Tunis",
+"cc": "TN",
+"lat": 36.819,
+"lon": 10.1658,
+"own": []
+},
+{
+"slug": "107029",
+"en": "Sousse",
+"cc": "TN",
+"lat": 35.8254,
+"lon": 10.637,
+"own": []
+},
+{
+"slug": "64845",
+"en": "Nairobi",
+"cc": "KE",
+"lat": -1.2833,
+"lon": 36.8167,
+"own": []
+},
+{
+"slug": "64838",
+"en": "Mombasa",
+"cc": "KE",
+"lat": -4.0547,
+"lon": 39.6636,
+"own": []
+},
+{
+"slug": "109304",
+"en": "Zanzibar",
+"cc": "TZ",
+"lat": -6.1639,
+"lon": 39.1979,
+"own": []
+},
+{
+"slug": "109063",
+"en": "Dar es Salaam",
+"cc": "TZ",
+"lat": -6.8235,
+"lon": 39.2695,
+"own": []
+},
+{
+"slug": "131136",
+"en": "Johannesburg",
+"cc": "ZA",
+"lat": -26.2023,
+"lon": 28.0436,
+"own": []
+},
+{
+"slug": "131092",
+"en": "Durban",
+"cc": "ZA",
+"lat": -29.8579,
+"lon": 31.0292,
+"own": []
+},
+{
+"slug": "38587",
+"en": "Addis Ababa",
+"cc": "ET",
+"lat": 9.025,
+"lon": 38.7469,
+"own": []
+},
+{
+"slug": "104704",
+"en": "Dakar",
+"cc": "SN",
+"lat": 14.6937,
+"lon": -17.4441,
+"own": []
+},
+{
+"slug": "67895",
+"en": "Port Louis",
+"cc": "MU",
+"lat": -20.1619,
+"lon": 57.4989,
+"own": []
+},
+{
+"slug": "102913",
+"en": "Victoria",
+"cc": "SC",
+"lat": -4.62,
+"lon": 55.455,
+"own": []
+},
+{
+"slug": "66489",
+"en": "Kandy",
+"cc": "LK",
+"lat": 7.2906,
+"lon": 80.6336,
+"own": []
+},
+{
+"slug": "66468",
+"en": "Galle",
+"cc": "LK",
+"lat": 6.0461,
+"lon": 80.2103,
+"own": []
+},
+{
+"slug": "57933",
+"en": "Bengaluru",
+"cc": "IN",
+"lat": 12.9719,
+"lon": 77.5937,
+"own": []
+},
+{
+"slug": "132201",
+"en": "Jaipur",
+"cc": "IN",
+"lat": 26.9196,
+"lon": 75.7878,
+"own": []
+},
+{
+"slug": "57601",
+"en": "Agra",
+"cc": "IN",
+"lat": 27.1833,
+"lon": 78.0167,
+"own": []
+},
+{
+"slug": "g1275004",
+"en": "Kolkata",
+"cc": "IN",
+"lat": 22.5626,
+"lon": 88.363,
+"own": []
+},
+{
+"slug": "131517",
+"en": "Chennai",
+"cc": "IN",
+"lat": 13.0878,
+"lon": 80.2785,
+"own": []
+},
+{
+"slug": "133342",
+"en": "Panaji",
+"cc": "IN",
+"lat": 15.4957,
+"lon": 73.8262,
+"own": []
+},
+{
+"slug": "79726",
+"en": "Kathmandu",
+"cc": "NP",
+"lat": 27.709,
+"lon": 85.2849,
+"own": []
+},
+{
+"slug": "g1282898",
+"en": "Pokhara",
+"cc": "NP",
+"lat": 28.2669,
+"lon": 83.9685,
+"own": []
+},
+{
+"slug": "106448",
+"en": "Bangkok",
+"cc": "TH",
+"lat": 13.754,
+"lon": 100.5014,
+"own": []
+},
+{
+"slug": "106474",
+"en": "Chiang Mai",
+"cc": "TH",
+"lat": 18.7904,
+"lon": 98.9847,
+"own": []
+},
+{
+"slug": "106617",
+"en": "Pattaya",
+"cc": "TH",
+"lat": 12.9333,
+"lon": 100.8833,
+"own": []
+},
+{
+"slug": "106540",
+"en": "Krabi",
+"cc": "TH",
+"lat": 8.0726,
+"lon": 98.9105,
+"own": []
+},
+{
+"slug": "106498",
+"en": "Hua Hin",
+"cc": "TH",
+"lat": 12.5707,
+"lon": 99.9588,
+"own": []
+},
+{
+"slug": "166302",
+"en": "Hanoi",
+"cc": "VN",
+"lat": 21.0245,
+"lon": 105.8412,
+"own": []
+},
+{
+"slug": "130202",
+"en": "Ho Chi Minh City",
+"cc": "VN",
+"lat": 10.823,
+"lon": 106.6296,
+"own": []
+},
+{
+"slug": "130563",
+"en": "Hội An",
+"cc": "VN",
+"lat": 15.8794,
+"lon": 108.335,
+"own": []
+},
+{
+"slug": "g8531735",
+"en": "Phu Quoc",
+"cc": "VN",
+"lat": 10.2241,
+"lon": 103.9716,
+"own": []
+},
+{
+"slug": "64970",
+"en": "Phnom Penh",
+"cc": "KH",
+"lat": 11.5625,
+"lon": 104.916,
+"own": []
+},
+{
+"slug": "64979",
+"en": "Siem Reap",
+"cc": "KH",
+"lat": 13.3618,
+"lon": 103.8606,
+"own": []
+},
+{
+"slug": "65927",
+"en": "Vientiane",
+"cc": "LA",
+"lat": 17.9667,
+"lon": 102.6,
+"own": []
+},
+{
+"slug": "65865",
+"en": "Luang Prabang",
+"cc": "LA",
+"lat": 19.886,
+"lon": 102.135,
+"own": []
+},
+{
+"slug": "76447",
+"en": "George Town",
+"cc": "MY",
+"lat": 5.4112,
+"lon": 100.3354,
+"own": []
+},
+{
+"slug": "76490",
+"en": "Kota Kinabalu",
+"cc": "MY",
+"lat": 5.9749,
+"lon": 116.0724,
+"own": []
+},
+{
+"slug": "104057",
+"en": "Singapore",
+"cc": "SG",
+"lat": 1.2897,
+"lon": 103.8501,
+"own": []
+},
+{
+"slug": "g1642911",
+"en": "Jakarta",
+"cc": "ID",
+"lat": -6.2146,
+"lon": 106.8451,
+"own": []
+},
+{
+"slug": "57061",
+"en": "Yogyakarta",
+"cc": "ID",
+"lat": -7.8014,
+"lon": 110.3647,
+"own": []
+},
+{
+"slug": "57046",
+"en": "Ubud",
+"cc": "ID",
+"lat": -8.5098,
+"lon": 115.2654,
+"own": []
+},
+{
+"slug": "161633",
+"en": "Manila",
+"cc": "PH",
+"lat": 14.5995,
+"lon": 120.9842,
+"own": []
+},
+{
+"slug": "82238",
+"en": "Cebu City",
+"cc": "PH",
+"lat": 10.3,
+"lon": 123.9,
+"own": []
+},
+{
+"slug": "19562",
+"en": "Guangzhou",
+"cc": "CN",
+"lat": 23.1302,
+"lon": 113.2593,
+"own": []
+},
+{
+"slug": "g1795565",
+"en": "Shenzhen",
+"cc": "CN",
+"lat": 22.5455,
+"lon": 114.0683,
+"own": []
+},
+{
+"slug": "19387",
+"en": "Chengdu",
+"cc": "CN",
+"lat": 30.6599,
+"lon": 104.0633,
+"own": []
+},
+{
+"slug": "157934",
+"en": "Xi'an",
+"cc": "CN",
+"lat": 44.4881,
+"lon": 129.5093,
+"own": []
+},
+{
+"slug": "19598",
+"en": "Hangzhou",
+"cc": "CN",
+"lat": 30.249,
+"lon": 120.2052,
+"own": []
+},
+{
+"slug": "20058",
+"en": "Sanya",
+"cc": "CN",
+"lat": 18.2535,
+"lon": 109.5034,
+"own": []
+},
+{
+"slug": "164574",
+"en": "Chongqing",
+"cc": "CN",
+"lat": 29.5603,
+"lon": 106.5577,
+"own": []
+},
+{
+"slug": "9000002",
+"en": "Macau",
+"cc": "MO",
+"lat": 22.2006,
+"lon": 113.5461,
+"own": []
+},
+{
+"slug": "109031",
+"en": "Taipei",
+"cc": "TW",
+"lat": 25.0478,
+"lon": 121.5319,
+"own": []
+},
+{
+"slug": "65278",
+"en": "Busan",
+"cc": "KR",
+"lat": 35.1017,
+"lon": 129.03,
+"own": []
+},
+{
+"slug": "65406",
+"en": "Jeju City",
+"cc": "KR",
+"lat": 33.5097,
+"lon": 126.5219,
+"own": []
+},
+{
+"slug": "64500",
+"en": "Tokyo",
+"cc": "JP",
+"lat": 35.6895,
+"lon": 139.6917,
+"own": []
+},
+{
+"slug": "63890",
+"en": "Kyoto",
+"cc": "JP",
+"lat": 35.0211,
+"lon": 135.7538,
+"own": []
+},
+{
+"slug": "64285",
+"en": "Sapporo",
+"cc": "JP",
+"lat": 43.0619,
+"lon": 141.3543,
+"own": []
+},
+{
+"slug": "63365",
+"en": "Fukuoka",
+"cc": "JP",
+"lat": 33.6,
+"lon": 130.4167,
+"own": []
+},
+{
+"slug": "63499",
+"en": "Hiroshima",
+"cc": "JP",
+"lat": 34.4,
+"lon": 132.45,
+"own": []
+},
+{
+"slug": "64106",
+"en": "Nara",
+"cc": "JP",
+"lat": 34.6851,
+"lon": 135.8048,
+"own": []
+},
+{
+"slug": "64670",
+"en": "Yokohama",
+"cc": "JP",
+"lat": 35.4333,
+"lon": 139.65,
+"own": []
+},
+{
+"slug": "64079",
+"en": "Naha",
+"cc": "JP",
+"lat": 26.2122,
+"lon": 127.6791,
+"own": []
+},
+{
+"slug": "157016",
+"en": "Ulaanbaatar",
+"cc": "MN",
+"lat": 47.9214,
+"lon": 106.9055,
+"own": []
+},
+{
+"slug": "113931",
+"en": "Chicago",
+"cc": "US",
+"lat": 41.85,
+"lon": -87.65,
+"own": []
+},
+{
+"slug": "128587",
+"en": "Washington",
+"cc": "US",
+"lat": 38.8951,
+"lon": -77.0364,
+"own": []
+},
+{
+"slug": "112589",
+"en": "Boston",
+"cc": "US",
+"lat": 42.3584,
+"lon": -71.0598,
+"own": []
+},
+{
+"slug": "126104",
+"en": "Seattle",
+"cc": "US",
+"lat": 47.6062,
+"lon": -122.3321,
+"own": []
+},
+{
+"slug": "125802",
+"en": "San Diego",
+"cc": "US",
+"lat": 32.7157,
+"lon": -117.1647,
+"own": []
+},
+{
+"slug": "123562",
+"en": "Orlando",
+"cc": "US",
+"lat": 28.5383,
+"lon": -81.3792,
+"own": []
+},
+{
+"slug": "122756",
+"en": "New Orleans",
+"cc": "US",
+"lat": 29.9547,
+"lon": -90.0751,
+"own": []
+},
+{
+"slug": "118623",
+"en": "Honolulu",
+"cc": "US",
+"lat": 21.3069,
+"lon": -157.8583,
+"own": []
+},
+{
+"slug": "124126",
+"en": "Philadelphia",
+"cc": "US",
+"lat": 39.9523,
+"lon": -75.1638,
+"own": []
+},
+{
+"slug": "111668",
+"en": "Austin",
+"cc": "US",
+"lat": 30.2672,
+"lon": -97.7431,
+"own": []
+},
+{
+"slug": "17121",
+"en": "Toronto",
+"cc": "CA",
+"lat": 43.7001,
+"lon": -79.4163,
+"own": []
+},
+{
+"slug": "17145",
+"en": "Vancouver",
+"cc": "CA",
+"lat": 49.2497,
+"lon": -123.1193,
+"own": []
+},
+{
+"slug": "16709",
+"en": "Montréal",
+"cc": "CA",
+"lat": 45.5088,
+"lon": -73.5878,
+"own": []
+},
+{
+"slug": "16867",
+"en": "Québec",
+"cc": "CA",
+"lat": 46.8123,
+"lon": -71.2145,
+"own": []
+},
+{
+"slug": "16259",
+"en": "Calgary",
+"cc": "CA",
+"lat": 51.0501,
+"lon": -114.0853,
+"own": []
+},
+{
+"slug": "72102",
+"en": "Mexico City",
+"cc": "MX",
+"lat": 19.4285,
+"lon": -99.1277,
+"own": []
+},
+{
+"slug": "194277",
+"en": "Playa del Carmen",
+"cc": "MX",
+"lat": 20.5833,
+"lon": -87.4333,
+"own": []
+},
+{
+"slug": "169132",
+"en": "Guadalajara",
+"cc": "MX",
+"lat": 20.6833,
+"lon": -103.3333,
+"own": []
+},
+{
+"slug": "21867",
+"en": "Havana",
+"cc": "CU",
+"lat": 23.133,
+"lon": -82.383,
+"own": []
+},
+{
+"slug": "21980",
+"en": "Varadero",
+"cc": "CU",
+"lat": 23.1568,
+"lon": -81.2444,
+"own": []
+},
+{
+"slug": "31162",
+"en": "Punta Cana",
+"cc": "DO",
+"lat": 18.5818,
+"lon": -68.4043,
+"own": []
+},
+{
+"slug": "31197",
+"en": "Santo Domingo",
+"cc": "DO",
+"lat": 18.4719,
+"lon": -69.8923,
+"own": []
+},
+{
+"slug": "21756",
+"en": "San José",
+"cc": "CR",
+"lat": 9.9333,
+"lon": -84.0833,
+"own": []
+},
+{
+"slug": "80394",
+"en": "Panama City",
+"cc": "PA",
+"lat": 8.9936,
+"lon": -79.5197,
+"own": []
+},
+{
+"slug": "149237",
+"en": "Bogotá",
+"cc": "CO",
+"lat": 4.6126,
+"lon": -74.0705,
+"own": []
+},
+{
+"slug": "g3687238",
+"en": "Cartagena",
+"cc": "CO",
+"lat": 10.3982,
+"lon": -75.4933,
+"own": []
+},
+{
+"slug": "21074",
+"en": "Medellín",
+"cc": "CO",
+"lat": 6.2518,
+"lon": -75.5636,
+"own": []
+},
+{
+"slug": "80701",
+"en": "Lima",
+"cc": "PE",
+"lat": -12.0432,
+"lon": -77.0282,
+"own": []
+},
+{
+"slug": "80636",
+"en": "Cusco",
+"cc": "PE",
+"lat": -13.5226,
+"lon": -71.9673,
+"own": []
+},
+{
+"slug": "19111",
+"en": "Santiago",
+"cc": "CL",
+"lat": -33.4569,
+"lon": -70.6483,
+"own": []
+},
+{
+"slug": "19123",
+"en": "Valparaíso",
+"cc": "CL",
+"lat": -33.036,
+"lon": -71.6296,
+"own": []
+},
+{
+"slug": "1418",
+"en": "San Carlos de Bariloche",
+"cc": "AR",
+"lat": -41.1456,
+"lon": -71.3082,
+"own": []
+},
+{
+"slug": "129833",
+"en": "Montevideo",
+"cc": "UY",
+"lat": -34.9033,
+"lon": -56.1882,
+"own": []
+},
+{
+"slug": "15101",
+"en": "São Paulo",
+"cc": "BR",
+"lat": -23.5475,
+"lon": -46.6361,
+"own": []
+},
+{
+"slug": "14404",
+"en": "Salvador",
+"cc": "BR",
+"lat": -12.9711,
+"lon": -38.5108,
+"own": []
+},
+{
+"slug": "11843",
+"en": "Florianópolis",
+"cc": "BR",
+"lat": -27.5967,
+"lon": -48.5492,
+"own": []
+},
+{
+"slug": "6235",
+"en": "Melbourne",
+"cc": "AU",
+"lat": -37.814,
+"lon": 144.9633,
+"own": []
+},
+{
+"slug": "4411",
+"en": "Brisbane",
+"cc": "AU",
+"lat": -27.4679,
+"lon": 153.0281,
+"own": []
+},
+{
+"slug": "6840",
+"en": "Perth",
+"cc": "AU",
+"lat": -31.9522,
+"lon": 115.8614,
+"own": []
+},
+{
+"slug": "4524",
+"en": "Cairns",
+"cc": "AU",
+"lat": -16.9027,
+"lon": 145.7529,
+"own": []
+},
+{
+"slug": "79773",
+"en": "Auckland",
+"cc": "NZ",
+"lat": -36.8485,
+"lon": 174.7635,
+"own": []
+},
+{
+"slug": "79866",
+"en": "Queenstown",
+"cc": "NZ",
+"lat": -45.0302,
+"lon": 168.6627,
+"own": []
+},
+{
+"slug": "79915",
+"en": "Wellington",
+"cc": "NZ",
+"lat": -41.2866,
+"lon": 174.7756,
+"own": []
+}
+]

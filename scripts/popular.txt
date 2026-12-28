@@ -1,0 +1,151 @@
+GB London
+US New York City
+ES Barcelona
+AE Dubai
+DE Berlin
+IT Milan
+NL Amsterdam
+AT Vienna
+HU Budapest
+TH Phuket
+IT Florence
+ES Madrid
+TR Istanbul
+KR Seoul
+RU Moscow
+GR Athens
+JP Osaka
+PT Porto
+VN Da Nang, Nha Trang
+MY Kuala Lumpur
+CN Beijing, Shanghai
+HK Hong Kong
+KZ Almaty
+AE Abu Dhabi
+FR Nice
+HR Dubrovnik
+EG Cairo, Hurghada
+GE Batumi
+BY Minsk
+AZ Baku
+RU Kaliningrad, Vladivostok
+DE Munich
+PL Kraków, Warsaw
+US Los Angeles, San Francisco, Miami, Las Vegas
+MX Cancún
+BR Rio de Janeiro
+AR Buenos Aires
+AU Sydney
+ZA Cape Town
+MV Male
+LK Colombo
+IN Delhi, Mumbai
+UZ Tashkent, Bukhara
+IL Tel Aviv
+QA Doha
+SE Stockholm
+DK Copenhagen
+IS Reykjavík
+IE Dublin
+GB Edinburgh
+FR Nice, Lyon, Marseille, Bordeaux, Strasbourg, Toulouse, Cannes
+GB London, Edinburgh, Manchester, Liverpool, Birmingham, Glasgow
+IE Dublin
+ES Barcelona, Madrid, Valencia, Sevilla, Málaga, Palma, Granada, Alicante, Bilbao, Las Palmas de Gran Canaria
+PT Lisbon, Porto, Faro
+IT Milan, Florence, Naples, Venice, Turin, Bologna, Verona, Palermo, Rimini, Bari, Catania
+DE Berlin, Munich, Hamburg, Frankfurt am Main, Köln, Dresden, Stuttgart, Düsseldorf
+AT Vienna, Salzburg, Innsbruck
+CH Zürich, Geneva, Basel, Bern, Luzern
+NL Amsterdam, Rotterdam
+BE Brussels, Brugge, Antwerp
+LU Luxembourg
+CZ Prague, Brno, Karlovy Vary
+PL Warsaw, Kraków, Gdańsk, Wrocław, Poznań
+HU Budapest
+SK Bratislava
+SI Ljubljana
+HR Zagreb, Split, Dubrovnik
+RS Belgrade
+ME Podgorica, Budva
+AL Tirana
+BA Sarajevo
+MK Skopje
+BG Sofia, Varna, Burgas
+RO Bucharest, Cluj-Napoca
+GR Athens, Thessaloníki, Irákleion, Rhodes
+CY Limassol, Larnaca, Paphos
+MT Valletta
+DK Copenhagen
+SE Stockholm, Gothenburg
+NO Oslo, Bergen
+FI Helsinki
+IS Reykjavík
+EE Tallinn
+LV Riga
+LT Vilnius
+UA Kyiv, Lviv, Odesa
+MD Chisinau
+BY Minsk, Brest, Hrodna, Vitebsk, Homyel', Mahilyow
+RU Moscow, Saint Petersburg, Kazan, Sochi, Kaliningrad, Yekaterinburg, Novosibirsk, Nizhniy Novgorod, Vladivostok, Irkutsk, Samara, Rostov-on-Don, Krasnodar, Krasnoyarsk, Ufa, Murmansk, Makhachkala, Volgograd, Yaroslavl, Suzdal, Pyatigorsk
+KZ Almaty, Astana, Shymkent, Aktau
+UZ Tashkent, Samarkand, Bukhara
+KG Bishkek, Osh
+TJ Dushanbe
+GE Tbilisi, Batumi, Kutaisi
+AM Yerevan, Gyumri
+AZ Baku
+TR Istanbul, Antalya, Ankara, İzmir, Bodrum, Alanya, Marmaris, Fethiye, Trabzon
+AE Dubai, Abu Dhabi, Sharjah, Ras Al Khaimah
+QA Doha
+OM Muscat
+SA Riyadh, Jeddah
+BH Manama
+KW Al Aḩmadī
+JO Amman, Aqaba
+IL Tel Aviv, Jerusalem, Haifa
+LB Beirut
+EG Cairo, Hurghada, Sharm el-Sheikh, Alexandria, Luxor
+MA Marrakesh, Casablanca, Fes, Agadir, Tangier
+TN Tunis, Sousse
+KE Nairobi, Mombasa
+TZ Zanzibar, Dar es Salaam
+ZA Cape Town, Johannesburg, Durban
+ET Addis Ababa
+SN Dakar
+MU Port Louis
+SC Victoria
+MV Male
+LK Colombo, Kandy, Galle
+IN Delhi, Mumbai, Bengaluru, Jaipur, Agra, Kolkata, Chennai, Panaji
+NP Kathmandu, Pokhara
+TH Bangkok, Phuket, Chiang Mai, Pattaya, Krabi, Hua Hin
+VN Hanoi, Ho Chi Minh City, Da Nang, Nha Trang, Hội An, Phú Quốc
+KH Phnom Penh, Siem Reap
+LA Vientiane, Luang Prabang
+MY Kuala Lumpur, George Town, Kota Kinabalu
+SG Singapore
+ID Jakarta, Yogyakarta, Ubud
+PH Manila, Cebu City
+CN Beijing, Shanghai, Guangzhou, Shenzhen, Chengdu, Xi'an, Hangzhou, Sanya, Chongqing
+HK Hong Kong
+MO Macau
+TW Taipei
+KR Seoul, Busan, Jeju City
+JP Tokyo, Osaka, Kyoto, Sapporo, Fukuoka, Hiroshima, Nara, Yokohama, Naha
+MN Ulaanbaatar
+US New York City, Los Angeles, San Francisco, Miami, Las Vegas, Chicago, Washington, Boston, Seattle, San Diego, Orlando, New Orleans, Honolulu, Philadelphia, Austin
+CA Toronto, Vancouver, Montréal, Québec, Calgary
+MX Mexico City, Cancún, Playa del Carmen, Guadalajara
+CU Havana, Varadero
+DO Punta Cana, Santo Domingo
+CR San José
+PA Panama City
+CO Bogotá, Cartagena, Medellín
+PE Lima, Cusco
+CL Santiago, Valparaíso
+AR Buenos Aires, San Carlos de Bariloche
+UY Montevideo
+BR Rio de Janeiro, São Paulo, Salvador, Florianópolis
+AU Sydney, Melbourne, Brisbane, Perth, Cairns
+NZ Auckland, Queenstown, Wellington

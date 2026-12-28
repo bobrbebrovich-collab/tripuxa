@@ -20,7 +20,18 @@ OUT, TMP = ROOT / 'server/data/places', ROOT / '.geo-cache/places'
 RELEASE, FRESH = os.environ.get('RELEASE', '2026-12-16.0'), bool(os.environ.get('FRESH'))
 AGENT = os.environ.get('UPSTREAM_USER_AGENT', 'Tripuxa places builder')
 OUT.mkdir(parents=True, exist_ok=True); TMP.mkdir(parents=True, exist_ok=True)
+LANGS = ['ru', 'uk', 'be', 'kk', 'uz', 'tr', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'ar', 'zh', 'ja', 'ko', 'hi']
+# LIST=1: города из popular.json вместе с редакционными, порциями по SIZE штук, готовые пропускаются
+if os.environ.get('LIST'):
+    OUT = Path(os.environ['LIST']); OUT.mkdir(parents=True, exist_ok=True)
 CITIES = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', f"import {{ curated, destinationOf }} from '{(ROOT / 'server/geo.ts').as_uri()}'; console.log(JSON.stringify(curated.map(({{ place: p }}) => ({{ slug: p.slug, lat: p.lat, lon: p.lon, cc: p.cc, own: destinationOf(p.id)?.highlights ?? [] }}))))"]))
+if os.environ.get('LIST'):
+    own = CITIES
+    CITIES = own + [c for c in json.loads((ROOT / 'scripts/popular.json').read_text()) if not any(o['cc'] == c['cc'] and abs(o['lat'] - c['lat']) < 0.12 and abs(o['lon'] - c['lon']) < 0.15 for o in own)]
+    CITIES = [c for c in CITIES if not (OUT / f"{c['slug']}.json").exists()][:int(os.environ.get('SIZE', '25'))]
+    if not CITIES:
+        sys.exit(3)
+PART = f"-{CITIES[0]['slug']}" if os.environ.get('LIST') else ''
 # Не город, а местность: интересное разбросано на десятки километров.
 WIDE = {'phuket', 'bali', 'braies', 'cinque-terre', 'melchsee-frutt'}
 LOCAL = dict(IT='it', JP='ja', TH='th', FR='fr', ID='id', AE='ar', CH='de', ES='es', PT='pt', GE='ka', AM='hy', UZ='uz', TR='tr', MA='ar', GR='el', CZ='cs', RU='ru', SG='en')
@@ -62,7 +73,7 @@ def overture(theme, kind, columns, radius, where):
 
 
 def places():
-    rows = overture('places', 'place', ['id', 'names', 'basic_category', 'taxonomy', 'confidence', 'operating_status', 'websites', 'phones', 'brand', 'addresses', 'sources', 'bbox'], 25, pc.field('basic_category').isin(list(KIND)) & (pc.field('confidence') > 0.85))
+    rows = overture('places', 'place', ['id', 'names', 'basic_category', 'taxonomy', 'confidence', 'operating_status', 'websites', 'phones', 'emails', 'brand', 'addresses', 'sources', 'bbox'], 14 if PART else 25, pc.field('basic_category').isin(list(KIND)) & (pc.field('confidence') > 0.85))
     out = []
     for r in rows:
         name, cat = (r['names'] or {}).get('primary'), r['basic_category']
@@ -70,7 +81,7 @@ def places():
             continue
         main = (r['taxonomy'] or {}).get('primary') or cat
         a = (r['addresses'] or [{}])[0]
-        out.append(dict(id=r['id'], name=name, cat=cat, main=main, lat=round(r['bbox']['ymin'], 6), lon=round(r['bbox']['xmin'], 6), address=a.get('freeform') or '', web=(r['websites'] or [None])[0], phone=(r['phones'] or [None])[0],
+        out.append(dict(id=r['id'], name=name, cat=cat, main=main, lat=round(r['bbox']['ymin'], 6), lon=round(r['bbox']['xmin'], 6), address=a.get('freeform') or '', web=(r['websites'] or [None])[0], phone=(r['phones'] or [None])[0], mail=(r['emails'] or [None])[0],
                         brand=bool((r['brand'] or {}).get('names')), src=len({s['dataset'] for s in r['sources']} - {'Overture', 'BrightQuery'})))
     return out
 
@@ -97,7 +108,7 @@ def pick(c, kind, rows):
         web = r['web'] if r['web'] and re.match(r'https?://[^\s]+$', r['web']) and not re.search('facebook|instagram|tripadvisor|booking\\.com', r['web']) else None
         score = 40 * r['src'] + 30 * bool(web) + 15 * bool(r['phone']) + 10 * bool(r['address']) - (12 if kind in ('food', 'cafe', 'bar') else 6 if kind == 'hotels' else 2) * d
         cuisine = [re.sub('_restaurant$', '', r['main'])] if kind == 'food' and r['main'].endswith('_restaurant') else None
-        item = poi(c, kind, r, sort=SORT.get(r['cat'], 'car_rental' if kind == 'rental' else r['cat']), website=web, phone=r['phone'], cuisine=cuisine)
+        item = poi(c, kind, r, sort=SORT.get(r['cat'], 'car_rental' if kind == 'rental' else r['cat']), website=web, phone=r['phone'], email=r['mail'] if re.fullmatch(r'[^@\s]+@[^@\s]+\.\w+', r['mail'] or '') else None, cuisine=cuisine)
         item['fame'] = max(1, round(score / 2))
         key = re.sub(r'\W+', '', r['name'].lower())
         if key and (key not in best or best[key]['fame'] < item['fame']):
@@ -157,7 +168,8 @@ def chosen(c):
         is_nature = bool(re.search(NATURE, head)) and not re.search(SIGHT, head)
         out.append({**p, 'nature': is_nature, 'word': (re.search(f'{NATURE}|{SIGHT}', head) or re.search(f'{NATURE}|{SIGHT}', text)).group(0)})
     out.sort(key=lambda p: -p['n'])
-    return [p for p in out if not p['nature']][:135] + [p for p in out if p['nature']][:45]
+    n = (135, 45) if c['own'] or not PART else (80, 25)
+    return [p for p in out if not p['nature']][:n[0]] + [p for p in out if p['nature']][:n[1]]
 
 
 def entities(ids):
@@ -165,11 +177,12 @@ def entities(ids):
     have = json.loads(store.read_text()) if store.exists() and not FRESH else {}
     todo = [i for i in dict.fromkeys(ids) if i not in have]
     for i in range(0, len(todo), 50):
-        r = api('www.wikidata.org', action='wbgetentities', props='claims|labels|sitelinks', languages='|'.join(sorted({'ru', 'en', *LOCAL.values()})), ids='|'.join(todo[i:i + 50]))
+        r = api('www.wikidata.org', action='wbgetentities', props='claims|labels|sitelinks', languages='|'.join(sorted({'en', *LANGS, *LOCAL.values()})), ids='|'.join(todo[i:i + 50]))
         for k, e in r.get('entities', {}).items():
             claim = lambda n: next((x['mainsnak'].get('datavalue', {}).get('value') for x in e.get('claims', {}).get(n, [])), None)
             have[k] = dict(photo=claim('P18'), site=claim('P856'), gone=bool(claim('P576')), n=len(e.get('sitelinks', {})), names={l: v['value'] for l, v in e.get('labels', {}).items()})
-        store.write_text(json.dumps(have, ensure_ascii=False))
+        if i % 1000 == 0 or i + 50 >= len(todo):
+            store.write_text(json.dumps(have, ensure_ascii=False))
         print(f'  викиданные {min(i + 50, len(todo))}/{len(todo)}', flush=True)
     return have
 
@@ -187,7 +200,8 @@ def famous(c, wiki):
         item = poi(c, kind, dict(id=p['wd'], name=local or p['title'], lat=round(p['lat'], 6), lon=round(p['lon'], 6)), sort=WORDS.get(p['word'], p['word']), website=e['site'], wd=p['wd'])
         item['id'] = f"wd:{p['wd']}"
         item['fame'] = 100 + e['n']
-        item['names'] = {'ru': e['names'].get('ru', ''), 'en': re.sub(r' \(.*\)$', '', p['title'])}
+        en = re.sub(r' \(.*\)$', '', p['title'])
+        item['names'] = {'ru': e['names'].get('ru', ''), 'en': en, **{l: e['names'][l] for l in LANGS[1:] if e['names'].get(l, en) != en}}
         if e['photo']:
             f = urllib.parse.quote(e['photo'].replace(' ', '_'), safe='')
             item['photo'] = f'https://commons.wikimedia.org/wiki/Special:FilePath/{f}?width=640'
@@ -206,10 +220,15 @@ def famous(c, wiki):
 
 def main():
     print('Overture', flush=True)
-    shops, halts = cached('overture-places', places), cached('overture-stations', stations)
+    shops, halts = cached(f'overture-places{PART}', places), cached(f'overture-stations{PART}', stations)
     print(f'  мест {len(shops)}, вокзалов {len(halts)}', flush=True)
     for c in CITIES:
-        print(f"  {c['slug']}: достопримечательностей {len(chosen(c))}", flush=True)
+        try:
+            print(f"  {c['slug']}: достопримечательностей {len(chosen(c))}", flush=True)
+        except RuntimeError as e:
+            # Город без статей рядом всё равно получит рестораны и отели
+            if not PART: raise
+            print(' ', e, flush=True); (TMP / f"wiki-{c['slug']}.json").write_text('[]')
     wiki = entities([p['wd'] for c in CITIES for p in chosen(c)])
     for c in CITIES:
         near = [r for r in shops if abs(r['lat'] - c['lat']) < 0.3]
