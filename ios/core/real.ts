@@ -7,6 +7,7 @@ import { FX, dests, placeOf, send as fake } from '../../client/preview/transport
 import { stayLinks, carLinks } from '../../server/providers/links.ts'
 import { autoPlan } from '../../server/planner.ts'
 import { prefs } from './prefs.ts'
+import { cardOf, stayShops } from './shops.ts'
 import { calendar, cityOf, offers, stayPrice, type Ask } from './fares.ts'
 
 type Row = { id: string; name: string; names?: { ru?: string; en?: string }; sort: string; lat: number; lon: number; km: number; address?: string; photo?: string; photoPage?: string; website?: string; phone?: string; cuisine?: string[]; wd?: string; fame: number; amenities?: string[]; stars?: number; hours?: string }
@@ -26,12 +27,12 @@ function handle(method: string, path: string, body: any): unknown {
   const [p, qs = ''] = path.split('?'), q = new URLSearchParams(qs), [a, id] = p.split('/').filter(Boolean)
   if (a === 'pois') return { items: list(q.get('place')!, q.get('kind') as keyof City), at: '2026-12-16', source: 'tripuxa' }
   if (a === 'stays') {
-    const s = { checkin: q.get('checkin')!, checkout: q.get('checkout')!, adults: pax(q), children: [], rooms: 1 }, place = q.get('place')!, nights = Math.max(1, Math.round((Date.parse(s.checkout) - Date.parse(s.checkin)) / 864e5))
-    return { configured: true, demo: true, source: 'osm', links: stayLinks(cityName(place), s, prefs.lang), stays: list(place, 'hotels').map((h) => ({ ...h, type: h.sort, total: stayPrice(place, h, nights, s.adults), demo: true, currency: prefs.currency, links: stayLinks(`${h.nameLocal}, ${cityName(place)}`, s, prefs.lang, true) })) }
+    const s = { checkin: q.get('checkin')!, checkout: q.get('checkout')!, adults: pax(q), children: [], rooms: 1 }, place = q.get('place')!, card = cardOf(q.get('card')), where = { id: place, cc: placeOf(place)?.cc ?? '', name: cityName(place) }, nights = Math.max(1, Math.round((Date.parse(s.checkout) - Date.parse(s.checkin)) / 864e5))
+    return { configured: true, demo: true, source: 'osm', links: stayShops(stayLinks(cityName(place), s, prefs.lang), where, card), stays: list(place, 'hotels').map((h) => ({ ...h, type: h.sort, total: stayPrice(place, h, nights, s.adults), demo: true, currency: prefs.currency, links: stayShops(stayLinks(`${h.nameLocal}, ${cityName(place)}`, s, prefs.lang, true), where, card) })) }
   }
   if (a === 'flights') {
     if (id === 'cheapest') return { directions: [] }
-    const ask: Ask = { from: q.get('from') ?? '', to: q.get('to') ?? '', a: cityOf(q.get('a')!, q, 'a'), b: cityOf(q.get('b')!, q, 'b'), depart: q.get('depart')!, ret: q.get('ret') ?? undefined, adults: pax(q), ride: (q.get('ride') ?? 'plane') as Ask['ride'] }
+    const ask: Ask = { from: q.get('from') ?? '', to: q.get('to') ?? '', a: cityOf(q.get('a')!, q, 'a'), b: cityOf(q.get('b')!, q, 'b'), depart: q.get('depart')!, ret: q.get('ret') ?? undefined, adults: pax(q), ride: (q.get('ride') ?? 'plane') as Ask['ride'], card: cardOf(q.get('card')) }
     return id === 'calendar' ? calendar(ask, q.get('start')!, Number(q.get('count') ?? 14)) : offers(ask)
   }
   if (a === 'transport' && id === 'local') return { lines: [], stations: list(q.get('place')!, 'stations'), offices: list(q.get('place')!, 'rental') }

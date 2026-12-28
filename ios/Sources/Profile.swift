@@ -38,6 +38,7 @@ struct ProfileView: View {
             Group2 {
                 RowButton(icon: "airplane.departure", label: tr("Город вылета", "Home city"), value: app.home?.name.s ?? tr("Не выбран", "Not set")) { pick = true }; Rule()
                 setting("banknote", tr("Валюта", "Currency")) { Picker("", selection: $app.currency) { ForEach(CURRENCIES, id: \.self) { Text($0).tag($0) } } }; Rule()
+                setting("creditcard", tr("Моя карта", "My card")) { Picker("", selection: $app.card) { Text(tr("Российская", "Russian")).tag("ru"); Text(tr("Белорусская", "Belarusian")).tag("by"); Text("Visa, Mastercard").tag("intl") } }; Rule()
                 setting("globe", tr("Язык", "Language")) { Picker("", selection: $app.lang) { Text("Русский").tag("ru"); Text("English").tag("en") } }; Rule()
                 setting("circle.lefthalf.filled", tr("Оформление", "Appearance")) { Picker("", selection: $app.theme) { Text(tr("Как в системе", "System")).tag("auto"); Text(tr("Светлое", "Light")).tag("light"); Text(tr("Тёмное", "Dark")).tag("dark") } }
             }

@@ -2,14 +2,14 @@
  * Собирает настоящие цены Aviasales в файлы для приложения: node scripts/fares.ts out
  * Ключ TRAVELPAYOUTS_TOKEN остаётся на GitHub, в приложение он не попадает.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { curated, codeName } from '../server/geo.ts'
 import { arrival } from '../server/providers/flights.ts'
 import { aviasalesOffer } from '../server/providers/links.ts'
 
 const token = process.env.TRAVELPAYOUTS_TOKEN, out = process.argv[2] ?? 'fares', base = process.env.FARES_API ?? 'https://api.travelpayouts.com', pause = Number(process.env.FARES_PAUSE ?? 220)
 if (!token) { console.log('Ключа нет, цены не обновляются'); process.exit(0) }
-const FROM = (process.env.FARES_FROM ?? 'MOW LED KZN SVX OVB AER ALA NQZ TAS MSQ TBS EVN GYD BSZ IST DXB').split(' '), MONTHS = Number(process.env.FARES_MONTHS ?? 4)
+const FROM = (process.env.FARES_FROM ?? 'MOW LED KZN SVX OVB AER ALA NQZ TAS MSQ TBS EVN GYD BSZ IST DXB UFA KUF CEK MRV DYU RMO BER PAR LON ROM MIL MAD BCN WAW PRG VIE BUD TLV NYC LAX MIA TYO SEL BKK DEL').split(' '), MONTHS = Number(process.env.FARES_MONTHS ?? 4)
 const TO = [...new Set(curated.map((c) => c.place.iata).filter((x): x is string => !!x))]
 const months = Array.from({ length: MONTHS }, (_, i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i); return d.toISOString().slice(0, 7) })
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
@@ -31,7 +31,10 @@ mkdirSync(out, { recursive: true })
 let files = 0, total = 0, failed = 0, done = 0
 // Сколько успели за отведённое время, то и публикуем: остальные направления остаются с прошлого раза
 const started = Date.now(), limit = Number(process.env.FARES_MINUTES ?? 60) * 60_000
-const pairs = FROM.flatMap((from) => TO.filter((to) => to !== from).map((to) => [from, to] as const)), queue = [...pairs]
+const pairs = FROM.flatMap((from) => TO.filter((to) => to !== from).map((to) => [from, to] as const))
+// Первыми идут направления, которые дольше всех не обновлялись
+const age = (p: readonly [string, string]) => { const f = `${out}/${p[0]}-${p[1]}.json`; return existsSync(f) ? Date.parse(JSON.parse(readFileSync(f, 'utf8')).at) : 0 }
+const queue = pairs.map((p) => ({ p, at: age(p) })).sort((x, y) => x.at - y.at).map((x) => x.p)
 async function route(from: string, to: string) {
   const best = new Map<string, Ticket>()
   for (const month of months) for (const oneWay of ['true', 'false']) {

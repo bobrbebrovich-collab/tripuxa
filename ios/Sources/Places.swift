@@ -8,6 +8,12 @@ struct PlaceView: View {
         Loaded("/places/\(API.escape(id))", as: PlaceInfo.self) { info in PlaceBody(info: info) }.background(Color.page)
     }
 }
+/// Предупреждаем только там, где карта человека точно подведёт.
+private func payHint(_ cc: String, _ card: String) -> String? {
+    if cc == "RU", card == "intl" { return tr("Visa и Mastercard здесь не работают, нужны наличные", "Visa and Mastercard do not work here, bring cash") }
+    if card == "ru", ["TR", "JP", "TH", "FR", "ID", "IT", "AE", "CH", "ES", "PT", "GE", "MA", "GR", "CZ", "SG", "DE", "GB", "US"].contains(cc) { return tr("Карты «Мир» здесь не работают, нужны наличные", "Mir cards do not work here, bring cash") }
+    return nil
+}
 private struct PlaceBody: View {
     @Environment(AppModel.self) private var app
     let info: PlaceInfo
@@ -27,6 +33,7 @@ private struct PlaceBody: View {
                         RowButton(icon: "building.columns", label: tr("Места", "Sights")) { app.open(.explore(p, "sights")) }; Rule()
                         RowButton(icon: "tram", label: tr("Транспорт", "Transport")) { app.open(.transport(p, nil)) }
                     }
+                    if let s = payHint(p.cc, app.card) { Group2 { Row(icon: "creditcard.trianglebadge.exclamationmark", label: s) } }
                     if PHRASES[LANGUAGE[p.cc] ?? ""] != nil { Group2 { RowButton(icon: "character.bubble", label: tr("Разговорник", "Phrasebook")) { app.open(.phrases(p)) } } }
                     if !weather.isEmpty {
                         Heading(tr("Погода", "Weather"))

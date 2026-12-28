@@ -9,6 +9,7 @@ import SwiftUI
         if let theme = env["THEME"] { app.theme = theme }
         app.lang = env["LANGUAGE_CODE"] ?? "ru"
         app.currency = "RUB"
+        app.card = "ru"
         Task {
             await app.loadHome()
             await app.loadTrips()

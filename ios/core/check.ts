@@ -14,7 +14,7 @@ for (const slug of files) {
   must(destinations.some((d: any) => d.place.id === slug), `нет направления ${slug}`)
   const days = 3, { plan } = await call('POST', '/plan', { place: slug, days, travelers: 2, pace: 1, level: 1 }), items = plan.days.flatMap((d: any) => d.items), stays = (await call('GET', `/stays?place=${slug}&checkin=2027-02-01&checkout=2027-02-05&adults=2`)).stays
   must(plan.days.length === days && items.length >= 3, `пустой маршрут ${slug}`); must(new Set(items.map((i: any) => i.ref)).size === items.length, `повтор в маршруте ${slug}`)
-  must(stays.length && stays.every((s: any) => s.total > 0 && s.demo === true && s.links[0].url.includes('checkin=2027-02-01')), `жильё ${slug}`)
+  must(stays.length && stays.every((s: any) => s.total > 0 && s.demo === true && (s.links[0].partner === 'ostrovok' || s.links[0].url.includes('checkin=2027-02-01'))), `жильё ${slug}`)
   must(plan.estimate.total > 0, `оценка ${slug}`)
 }
 const ask = '/flights?from=MOW&to=IST&a=524901&b=istanbul&depart=2027-02-01&ret=2027-02-06&adults=2'
@@ -25,6 +25,13 @@ const ground = async (a: string, b: string, ride: string) => (await call('GET', 
 must(await ground('kazan', 'saint-petersburg', 'train') && await ground('prague', 'venice', 'bus') && !(await ground('kazan', 'tokyo', 'train')) && !(await ground('bali', 'singapore', 'bus')), 'поезда и автобусы')
 // Настоящие цены вытесняют примеры
 const fare = (d: string, r: string | undefined, p: number) => ({ p, c: 'XX', n: { ru: 'Тест', en: 'Test' }, f: 'SVO', t: 'IST', d: `${d}T10:00:00+03:00`, r: r && `${r}T10:00:00+03:00`, s: 0, rs: 0, m: 240, rm: 245, u: 'https://www.aviasales.ru/x' })
+// Сервисы под карту: где оплату не примут, туда не ведём, а Visa и Mastercard получают весь выбор в своей валюте
+const names = async (path: string) => { const r = await call('GET', path); return (r.links as { partner: string; url: string }[]) }
+const home = (place: string, card: string) => names(`/stays?place=${place}&checkin=2027-02-01&checkout=2027-02-03&adults=2&card=${card}`)
+for (const [place, card] of [['istanbul', 'ru'], ['istanbul', 'by'], ['kazan', 'intl'], ['kazan', 'ru']] as const) must((await home(place, card)).every((l) => !['booking', 'airbnb'].includes(l.partner)) && (await home(place, card))[0]!.partner === 'ostrovok', `жильё ${place} с картой ${card}`)
+must((await home('istanbul', 'intl'))[0]!.url.includes('selected_currency=RUB'), 'валюта у партнёра')
+const air = '/flights?from=BER&to=IST&a=x&b=istanbul&alat=52&alon=13&acc=DE&depart=2027-02-01&ret=2027-02-06&adults=2&ride=plane&card='
+must((await names(air + 'intl')).some((l) => l.url.endsWith('/ber/ist/270201/270206/?adultsv2=2&currency=RUB')) && !(await names(air + 'ru')).some((l) => l.partner === 'skyscanner'), 'билеты под карту')
 box.tripuxaFares('MOW-IST', JSON.stringify({ at: '2027-01-01T00:00:00Z', currency: 'RUB', fares: [fare('2027-02-01', '2027-02-06', 20000), fare('2027-02-03', '2027-02-08', 15000), fare('2027-02-01', undefined, 9000)] }))
 const live = await call('GET', ask); must(!live.demo && live.exact && live.offers.length === 1 && live.offers[0].price === 40000, 'настоящие цены'); must((await call('GET', ask.replace('02-01', '02-02'))).exact === false, 'ближайшие даты')
 box.tripuxaFares('MOW-IST', 'мусор'); must(!(await call('GET', ask)).demo, 'испорченный файл не должен стирать цены')

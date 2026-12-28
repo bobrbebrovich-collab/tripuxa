@@ -8,6 +8,7 @@ extension Optional { var orNull: Any { self.map { $0 as Any } ?? NSNull() } }
 enum Prefs {
     nonisolated(unsafe) static var lang = "ru"
     nonisolated(unsafe) static var currency = "RUB"
+    nonisolated(unsafe) static var card = "intl"
 }
 func tr(_ ru: String, _ en: String) -> String { Prefs.lang == "en" ? en : ru }
 var locale: Locale { Locale(identifier: Prefs.lang == "en" ? "en_GB" : "ru_RU") }

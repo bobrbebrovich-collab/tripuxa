@@ -5,6 +5,7 @@
 import { FX, dests, placeOf } from '../../client/preview/transport.ts'
 import { flightLinks } from '../../server/providers/links.ts'
 import { prefs } from './prefs.ts'
+import { flightShops, type Card } from './shops.ts'
 
 export type Fare = { p: number; c: string; n: { ru: string; en: string }; f: string; t: string; d: string; a?: string; r?: string; ra?: string; s: number; rs?: number; m?: number; rm?: number; u: string }
 type Feed = { at: string; currency: string; fares: Fare[] }
@@ -20,7 +21,7 @@ const plus = (at: string, min: number) => new Date(Date.parse(`${at}Z`) + min * 
 const gap = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
 type Spot = { lat: number; lon: number }
 const km = (a: Spot, b: Spot) => { const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
-export type Ask = { from: string; to: string; a: Spot & { cc: string }; b: Spot & { cc: string }; depart: string; ret?: string; adults: number; ride: 'plane' | 'train' | 'bus' }
+export type Ask = { card?: Card; from: string; to: string; a: Spot & { cc: string }; b: Spot & { cc: string }; depart: string; ret?: string; adults: number; ride: 'plane' | 'train' | 'bus' }
 
 /** Примеры: число вариантов, время в пути и цена зависят только от направления и даты, поэтому не прыгают. */
 function demo(q: Ask) {
@@ -53,7 +54,7 @@ const real = (q: Ask) => {
 }
 const away = (q: Ask, f: Fare) => Math.abs(gap(q.depart, f.d.slice(0, 10))) + (q.ret ? Math.abs(gap(q.ret, f.r!.slice(0, 10))) : 0)
 export function offers(q: Ask) {
-  const links = q.ride === 'plane' ? flightLinks({ from: q.from, to: q.to, depart: q.depart, ret: q.ret, adults: q.adults, children: 0, infants: 0, business: false }, prefs.lang) : []
+  const links = q.ride === 'plane' ? flightShops(flightLinks({ from: q.from, to: q.to, depart: q.depart, ret: q.ret, adults: q.adults, children: 0, infants: 0, business: false }, prefs.lang), q, q.card ?? 'intl') : []
   const live = real(q)
   // Дальше четырёх месяцев настоящих цен нет: там снова примеры
   const around = live ? live.list.filter((f) => Math.abs(gap(q.depart, f.d.slice(0, 10))) <= 10 && (!q.ret || Math.abs(gap(f.d.slice(0, 10), f.r!.slice(0, 10)) - gap(q.depart, q.ret)) <= 4)).sort((x, y) => away(q, x) - away(q, y)) : []

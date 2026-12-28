@@ -118,6 +118,8 @@ struct Saved: Codable, Hashable, Identifiable { let poi: Poi; let place: Place; 
 
     var lang: String { didSet { save("lang", lang); Prefs.lang = lang } }
     var currency: String { didSet { save("currency", currency); Prefs.currency = currency } }
+    /// Где выпущена карта: от этого зависит, какие сервисы примут оплату.
+    var card: String { didSet { save("card", card); Prefs.card = card } }
     var theme: String { didSet { save("theme", theme) } }
     var home: Place? { didSet { UserDefaults.standard.set(home.flatMap { try? JSONEncoder().encode($0) }, forKey: "home") } }
 
@@ -126,6 +128,8 @@ struct Saved: Codable, Hashable, Identifiable { let poi: Poi; let place: Place; 
         lang = d.string(forKey: "lang") ?? (ru ? "ru" : "en")
         // Валюта берётся из региона телефона, поменять её можно в профиле
         let own = Locale.current.currency?.identifier ?? ""
+        let land = Locale.current.region?.identifier
+        card = d.string(forKey: "card") ?? (land == "RU" ? "ru" : land == "BY" ? "by" : "intl")
         currency = d.string(forKey: "currency") ?? (CURRENCIES.contains(own) ? own : ru ? "RUB" : "USD")
         theme = d.string(forKey: "theme") ?? "auto"
         home = d.data(forKey: "home").flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
@@ -133,6 +137,7 @@ struct Saved: Codable, Hashable, Identifiable { let poi: Poi; let place: Place; 
         reviews = Self.read("reviews") ?? [:]
         Prefs.lang = lang
         Prefs.currency = currency
+        Prefs.card = card
     }
     private static func read<T: Decodable>(_ key: String) -> T? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
     private func store(_ key: String, _ value: some Encodable) { UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key) }

@@ -79,13 +79,18 @@ extension FlightQuery {
     func point(_ code: String, _ city: Place) -> String { ride == .plane && !code.isEmpty ? code : city.name.s }
     var title: String { "\(from.name.s) – \(to.name.s)" }
     func path(_ base: String, _ more: [String: String?] = [:]) -> String {
-        API.query(base, ["from": from.iata, "to": to.iata, "a": from.id, "alat": "\(from.lat)", "alon": "\(from.lon)", "acc": from.cc, "b": to.id, "blat": "\(to.lat)", "blon": "\(to.lon)", "bcc": to.cc, "depart": depart, "ret": back, "adults": "\(people)", "currency": Prefs.currency, "ride": ride.rawValue].merging(more) { $1 })
+        API.query(base, ["from": from.iata, "to": to.iata, "a": from.id, "alat": "\(from.lat)", "alon": "\(from.lon)", "acc": from.cc, "b": to.id, "blat": "\(to.lat)", "blon": "\(to.lon)", "bcc": to.cc, "depart": depart, "ret": back, "adults": "\(people)", "currency": Prefs.currency, "ride": ride.rawValue, "card": Prefs.card].merging(more) { $1 })
     }
     @MainActor func load() async throws -> FlightResult { await Live.fares(self); return try await API.get(path("/flights"), as: FlightResult.self) }
     /// Поезда и автобусы: поиск партнёра на ваши города и дату.
     var ground: [Partner] {
-        var out = [Partner(name: tr("Яндекс Расписания", "Yandex Schedules"), url: API.query("https://rasp.yandex.ru/search/\(ride == .train ? "train" : "bus")/", ["fromName": from.name.ru, "toName": to.name.ru, "when": depart])), Partner(name: "Rome2Rio", url: "https://www.rome2rio.com/map/\(API.escape(from.name.en))/\(API.escape(to.name.en))")]
-        if ["TH", "VN", "KH", "LA", "MY", "SG", "ID", "PH", "IN", "LK"].contains(to.cc) { func slug(_ s: String) -> String { s.lowercased().replacingOccurrences(of: " ", with: "-") }; out.insert(Partner(name: "12Go", url: API.query("https://12go.asia/en/travel/\(slug(from.name.en))/\(slug(to.name.en))", ["date": depart, "people": "\(people)"])), at: 0) }
+        func slug(_ s: String) -> String { s.lowercased().replacingOccurrences(of: " ", with: "-") }
+        let cis = ["RU", "BY", "KZ", "UZ", "KG", "AM", "GE", "AZ", "TJ", "MD"], asia = ["TH", "VN", "KH", "LA", "MY", "SG", "ID", "PH", "IN", "LK"], europe = ["FR", "DE", "IT", "ES", "PT", "CH", "AT", "CZ", "BE", "NL", "PL", "HU", "SK", "GB", "IE", "DK", "SE", "NO", "HR", "SI", "GR", "RO", "BG"]
+        var out: [Partner] = []
+        if asia.contains(to.cc) { out.append(Partner(name: "12Go", url: API.query("https://12go.asia/en/travel/\(slug(from.name.en))/\(slug(to.name.en))", ["date": depart, "people": "\(people)"]))) }
+        if europe.contains(from.cc), europe.contains(to.cc) { out.append(Partner(name: "Omio", url: ride == .train ? "https://www.omio.com/trains/\(API.escape(slug(from.name.en)))/\(API.escape(slug(to.name.en)))" : "https://www.omio.com/")) }
+        if cis.contains(from.cc) || cis.contains(to.cc) { out.append(Partner(name: tr("Яндекс Расписания", "Yandex Schedules"), url: API.query("https://rasp.yandex.ru/search/\(ride == .train ? "train" : "bus")/", ["fromName": from.name.ru, "toName": to.name.ru, "when": depart]))) }
+        out.append(Partner(name: "Rome2Rio", url: "https://www.rome2rio.com/map/\(API.escape(from.name.en))/\(API.escape(to.name.en))"))
         if let u = webURL("https://www.google.com/maps/dir/", ["api": "1", "origin": "\(from.lat),\(from.lon)", "destination": "\(to.lat),\(to.lon)", "travelmode": "transit"]) { out.append(Partner(name: tr("Google Карты", "Google Maps"), url: u.absoluteString)) }
         return out
     }
@@ -262,7 +267,7 @@ private let STAY_KINDS: [(id: String, ru: String, en: String)] = [("", "Все",
 extension StayQuery {
     /// Жильё города. Для городов вне нашей базы отели находят Карты Apple.
     func load(_ currency: String) async throws -> StayResult {
-        let r = try await API.get(API.query("/stays", ["place": place.id, "checkin": checkin, "checkout": checkout, "adults": "\(people)", "currency": currency]), as: StayResult.self)
+        let r = try await API.get(API.query("/stays", ["place": place.id, "checkin": checkin, "checkout": checkout, "adults": "\(people)", "currency": currency, "card": Prefs.card]), as: StayResult.self)
         if !r.stays.isEmpty { return r }
         return StayResult(configured: false, stays: await Live.apple(place, "hotels").map(stay), links: r.links)
     }
