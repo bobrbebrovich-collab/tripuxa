@@ -6,11 +6,15 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: {group: ios, cancel-in-progress: true}
+concurrency: {group: "ios-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   # Файл для телефона отдаётся сразу, снимки экранов идут рядом
+  # Mac на GitHub бывает занят, поэтому просим сразу два вида машин
   phone:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix: {mac: [macos-15, macos-15-intel]}
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +28,7 @@ jobs:
           bash ios/build.sh phone 2>&1 | tee /tmp/result/compile.txt
           cp ios/out/Tripuxa.ipa /tmp/result/
       - name: Отдать результат
-        if: ${{ always() }}
+        if: ${{ !cancelled() }}
         run: |
           cd /tmp/result
           git init -q -b result
