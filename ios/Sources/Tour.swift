@@ -58,6 +58,12 @@ import SwiftUI
             case "wallet", "frozen", "pay", "topup", "swap", "op": app.tab = .wallet
             case "profile": app.tab = .profile
             case "about": app.homePath = [.about]
+            // Сайт партнёра внутри приложения: web-booking, web-ostrovok, web-rome2rio…
+            case let web where web.hasPrefix("web-"):
+                var links = trip.tickets(from: app.home ?? to, ride: .train).ground
+                for card in ["ru", "intl"] { app.card = card; links += (try? await stays.load("RUB"))?.links ?? []; links += (try? await q.load())?.links ?? [] }
+                let site = web.dropFirst(4)
+                if let l = links.first(where: { $0.url.contains(site) }), let u = URL(string: l.url) { NSLog("Tripuxa: %@", l.url); InApp.open(u) } else { NSLog("Tripuxa: нет ссылки %@", String(site)) }
             default: break
             }
             // Нижняя часть длинных экранов

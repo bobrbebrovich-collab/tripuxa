@@ -1,30 +1,7 @@
 import SwiftUI
 import MapKit
-import SafariServices
 import Translation
 
-// MARK: - Страницы внутри приложения
-
-/// Сайты партнёров открываются поверх экрана. Закрыли страницу и остались там же, где были.
-@MainActor enum InApp {
-    private final class Closer: NSObject, SFSafariViewControllerDelegate {
-        let done: () -> Void
-        init(_ done: @escaping () -> Void) { self.done = done }
-        func safariViewControllerDidFinish(_ controller: SFSafariViewController) { let done = done; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { done() } }
-    }
-    private static var closer: Closer?
-    static func open(_ url: URL, closed: @escaping () -> Void = {}) {
-        guard Net.shared.on else { NotificationCenter.default.post(name: .init("tripuxa.offline"), object: nil); return }
-        guard url.scheme?.hasPrefix("http") == true, var top = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { UIApplication.shared.open(url); return }
-        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        let page = SFSafariViewController(url: url)
-        page.preferredControlTintColor = UIColor(Color.accent)
-        page.dismissButtonStyle = .close
-        closer = Closer(closed)
-        page.delegate = closer
-        top.present(page, animated: true)
-    }
-}
 func webURL(_ base: String, _ q: [String: String]) -> URL? { URL(string: API.query(base, q)) }
 
 /// Перевод текста системным переводчиком iOS.

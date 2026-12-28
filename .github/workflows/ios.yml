@@ -6,9 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       only: {description: 'Снять только эти экраны, через пробел. phone: собрать только файл', default: ''}
+      mac: {description: 'На каком Mac снимать', default: 'macos-15-intel'}
 permissions:
   contents: write
-concurrency: {group: "ios-${{ github.ref }}-${{ inputs.only }}", cancel-in-progress: true}
+concurrency: {group: "ios-${{ github.ref }}-${{ inputs.only }}-${{ inputs.mac }}", cancel-in-progress: true}
 jobs:
   # Файл для телефона отдаётся сразу, снимки экранов идут рядом
   # Mac на GitHub бывает занят, поэтому просим сразу два вида машин
@@ -40,7 +41,7 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" result:ios-build
   shots:
     if: ${{ inputs.only != 'phone' }}
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.mac || 'macos-15-intel' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
