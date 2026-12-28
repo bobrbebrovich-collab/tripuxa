@@ -28,6 +28,7 @@ struct HomeView: View {
         }
         .screen(tr("Куда поедем?", "Where to?"), large: true)
         .refreshable { await app.loadHome(); await app.loadTrips() }
+        .tour("search") { search = true }
         .sheet(isPresented: $search) { PlacePicker(title: tr("Куда поедем?", "Where to?")) { app.open(.place($0.id)) } }
     }
 }

@@ -50,7 +50,9 @@ struct WalletView: View {
     var body: some View {
         Page(gap: 20) { if let s = app.wallet { if let w = s.wallet { opened(s, w) } else { closed(s) } } else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 300) } }
             .screen(tr("Кошелёк", "Wallet"), large: true)
-            .task { await app.loadWallet() }.refreshable { await app.loadWallet() }
+            .task { await app.loadWallet() }
+            .tour("pay") { sheet = .pay }.tour("topup") { sheet = .topup }.tour("swap") { sheet = .swap }.tour("op") { op = app.wallet?.ops.first { $0.local != nil } }
+            .refreshable { await app.loadWallet() }
             .sheet(item: $sheet) { which in if let s = app.wallet, let w = s.wallet { switch which {
                 case .topup: TopUpSheet(w: w)
                 case .pay: PaySheet(w: w, offers: s.offers)

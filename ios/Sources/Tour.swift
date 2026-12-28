@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Только в сборке для симулятора: открывает нужный экран, чтобы снять его. На телефон этот код не попадает.
 @MainActor enum Tour {
+    static var angle: Double? { ProcessInfo.processInfo.environment["ANGLE"].flatMap(Double.init) }
     static func run(_ app: AppModel) {
         let env = ProcessInfo.processInfo.environment
         if let theme = env["THEME"] { app.theme = theme }
@@ -20,17 +21,26 @@ import SwiftUI
             case "flights": app.homePath = [.flights(to)]
             case "tickets": app.homePath = [.flightResults(FlightQuery(from: app.home ?? to, to: to, depart: a, back: b, people: 2))]
             case "stays": app.homePath = [.stayResults(StayQuery(place: to, checkin: a, checkout: b, people: 2))]
-            case "food": app.homePath = [.explore(to, "food")]
+            case "food", "dish", "build": app.homePath = [.explore(to, "food")]
             case "sights": app.homePath = [.explore(to, "sights")]
             case "transport": app.homePath = [.transport(to)]
             case "planner": app.homePath = [.planner(to)]
             case "trips": app.tab = .trips
-            case "trip": app.openTrip("demo")
-            case "wallet": app.tab = .wallet
+            case "trip", "item": app.openTrip("demo")
+            case "wallet", "pay", "topup", "swap", "op": app.tab = .wallet
             case "profile": app.tab = .profile
             default: break
             }
         }
     }
 }
+extension View {
+    /// Открывает шторку экрана, если снимаем именно её.
+    func tour(_ name: String, _ run: @escaping @MainActor () async -> Void) -> some View {
+        task { guard ProcessInfo.processInfo.environment["TOUR"] == name else { return }; try? await Task.sleep(for: .seconds(4)); await run() }
+    }
+}
+#else
+import SwiftUI
+extension View { func tour(_ name: String, _ run: @escaping @MainActor () async -> Void) -> some View { self } }
 #endif

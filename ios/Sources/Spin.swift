@@ -94,7 +94,11 @@ final class SpinUIView: UIView, UIGestureRecognizerDelegate {
         object.position = .zero
         paint()
     }
-    override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { stop() } else { run() } }
+    override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { stop() } else { run() }
+        #if DEBUG_TOUR
+        if let angle = Tour.angle { stop(); y = (angle, 0); target = angle; paint() }
+        #endif
+    }
     override func accessibilityActivate() -> Bool { flip(); return true }
     /// Вертикальный жест остаётся прокрутке экрана.
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {

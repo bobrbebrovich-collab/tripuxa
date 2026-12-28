@@ -25,6 +25,7 @@ struct Root: View {
         }
         .id(app.lang)
         .tint(.accent)
+        .environment(\.locale, locale)
         .preferredColorScheme(app.theme == "light" ? .light : app.theme == "dark" ? .dark : nil)
         .overlay(alignment: .bottom) { ToastView() }
         .task { await app.start() }

@@ -19,7 +19,13 @@ extension UIColor { convenience init(hex: UInt32) { self.init(red: CGFloat(hex >
 /// Картинки уменьшаются до нужного размера вне главного потока, поэтому прокрутка не дёргается.
 enum Pictures {
     private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 80 << 20; return c }()
-    static func object(_ name: String) -> UIImage? { Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "obj").flatMap { decode($0, 420) } }
+    /// Предметы маленькие, поэтому читаются сразу, но только один раз.
+    static func object(_ name: String) -> UIImage? {
+        if let hit = cached("obj:" + name, 0) { return hit }
+        guard let image = Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "obj").flatMap({ decode($0, 420) }) else { return nil }
+        cache.setObject(image, forKey: "obj:\(name)@0" as NSString, cost: Int(image.size.width * image.size.height * 4))
+        return image
+    }
     /// Фото города лежит в приложении, фото места в макете тоже, остальное приходит из сети.
     static func url(_ name: String) -> URL? {
         if name.hasPrefix("photo:") { return Bundle.main.url(forResource: String(name.dropFirst(6)), withExtension: nil, subdirectory: "photos") }

@@ -39,6 +39,7 @@ struct TripView: View {
             } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel(tr("Ещё", "More")) } }
             .confirmationDialog(tr("Удалить поездку навсегда?", "Delete this trip for good?"), isPresented: $askDelete, titleVisibility: .visible) { Button(tr("Удалить", "Delete"), role: .destructive) { Task { do { _ = try await API.call("DELETE", "/trips/\(id)", nil, as: Done.self); await app.loadTrips(); dismiss() } catch { app.say(error) } } } }
             .sheet(isPresented: $edit) { TripForm(trip: trip) { Task { await load() } } }
+            .tour("item") { item = trip?.items?.first.map { ItemEdit(item: $0, day: $0.day) } }
             .sheet(item: $item) { e in if let trip { ItemForm(trip: trip, item: e.item, day: e.day) { Task { await load(); await app.loadTrips() } } } }
             .task { await load() }
     }

@@ -81,6 +81,8 @@ struct ExploreView: View {
             Button { choose = true } label: { Image(systemName: "magnifyingglass") }.accessibilityLabel(tr("Сменить город", "Change city"))
         } } }
         .sheet(isPresented: $choose) { PlacePicker(title: tr("Выберите город", "Choose a city")) { place = $0; picked = [] } }
+        .tour("dish") { open = try? await API.get("/pois?place=istanbul&kind=food", as: PoiList.self).items.first { $0.look.name != "plate" } }
+        .tour("build") { picked = Array(((try? await API.get("/pois?place=istanbul&kind=food", as: PoiList.self).items) ?? []).prefix(5)); build = true }
         .sheet(item: $open) { p in PoiSheet(poi: p, on: picked.contains(p)) { toggle(p) } }
         .sheet(isPresented: $build) { if let place { BuildSheet(place: place, items: $picked) } }
     }
