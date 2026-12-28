@@ -65,4 +65,4 @@ jobs:
           git init -q -b result
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A; git commit -qm 'Сборка iPhone [skip ci]'
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" result:ios-shots-${{ matrix.part }}
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" result:ios-shots-${{ matrix.part }}${{ inputs.mac && format('-{0}', inputs.mac) }}
