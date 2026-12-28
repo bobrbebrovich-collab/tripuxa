@@ -118,12 +118,15 @@ struct SightPage: View {
     @Environment(AppModel.self) private var app
     let poi: Poi, place: Place
     @State private var add = false
+    @State private var book = false
     var body: some View {
-        let saved = app.saved.contains { $0.id == poi.id }
+        let saved = app.saved.contains { $0.id == poi.id }, table = poi.isFood && Contact.able(poi)
         PoiPage(poi: poi, place: place, toTrip: { add = true }) { EmptyView() } foot: { HStack(spacing: 10) {
-            BigButton(title: tr("Как добраться", "Get directions")) { app.open(.way(poi.name, [app.base(place), poi.spot])) }
+            if table { BigButton(title: tr("Забронировать стол", "Book a table")) { book = true } }
+            else { BigButton(title: tr("Как добраться", "Get directions")) { app.open(.way(poi.name, [app.base(place), poi.spot])) } }
             SideButton(icon: saved ? "bookmark.fill" : "bookmark", label: tr("Сохранить", "Save")) { app.toggle(poi, place) }
         } }
+            .sheet(isPresented: $book) { BookSheet(poi: poi, place: place) }.tour("table") { book = true }
             .sheet(isPresented: $add) { AddSheet(place: place, start: nil, end: nil, items: [poi.item]) }
     }
 }

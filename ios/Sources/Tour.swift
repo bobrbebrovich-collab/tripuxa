@@ -45,6 +45,11 @@ import SwiftUI
             case "food", "map", "full": app.homePath = [.explore(to, "food")]
             case "picked": for p in (try? await Live.pois(to, "food"))?.prefix(3) ?? [] where !app.saved.contains(where: { $0.id == p.id }) { app.toggle(p, to) }; app.homePath = [.explore(to, "food")]
             case "sights": app.homePath = [.explore(to, "sights")]
+            case "cards": app.homePath = [.cards]
+            case "world": if let p = try? await API.get("/search?q=\(API.escape("Белград"))", as: HitList.self).hits.first?.place { app.homePath = [.place(p.id)] }
+            case "far": if let p = try? await API.get("/search?q=\(API.escape("Шанхай"))", as: HitList.self).hits.first?.place { app.homePath = [.explore(p, "sights")] }
+            case "table": if let p = await poi("food", { $0.phone != nil && $0.email != nil }) { app.homePath = [.poi(p, to)] }
+            case "room": if let s = try? await stays.load("RUB").stays.first(where: { $0.phone != nil }) { var free = stays; free.trip = nil; app.homePath = [.stay(s, free)] }
             case "dish", "review": if let p = await poi("food", { $0.website != nil && $0.dishKey != "table" }) { app.homePath = [.poi(p, to)] }
             case "sight": if let p = await poi("sights", { $0.wd != nil && $0.photo != nil }) { app.homePath = [.poi(p, to)] }
             case "way": if let p = await poi("sights", { ($0.km ?? 0) > 1 }) { app.homePath = [.way(p.name, [app.base(to), p.spot])] }

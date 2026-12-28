@@ -8,12 +8,8 @@ struct PlaceView: View {
         Loaded("/places/\(API.escape(id))", as: PlaceInfo.self) { info in PlaceBody(info: info) }.background(Color.page)
     }
 }
-/// Предупреждаем только там, где карта человека точно подведёт.
-private func payHint(_ cc: String, _ card: String) -> String? {
-    if cc == "RU", card == "intl" { return tr("Visa и Mastercard здесь не работают, нужны наличные", "Visa and Mastercard do not work here, bring cash") }
-    if card == "ru", ["TR", "JP", "TH", "FR", "ID", "IT", "AE", "CH", "ES", "PT", "GE", "MA", "GR", "CZ", "SG", "DE", "GB", "US"].contains(cc) { return tr("Карты «Мир» здесь не работают, нужны наличные", "Mir cards do not work here, bring cash") }
-    return nil
-}
+/// Страница снимка с автором и лицензией.
+private func credit(_ photo: String?) -> URL? { photo.flatMap { $0.contains("Special:FilePath/") ? URL(string: $0.replacingOccurrences(of: "Special:FilePath/", with: "File:").components(separatedBy: "?")[0]) : nil } }
 private struct PlaceBody: View {
     @Environment(AppModel.self) private var app
     let info: PlaceInfo
@@ -24,6 +20,7 @@ private struct PlaceBody: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Photo(name: p.photo, size: 1300, icon: "building.2").frame(height: 300).frame(maxWidth: .infinity)
+                    .overlay(alignment: .bottomTrailing) { if let u = credit(p.photo) { Button { InApp.open(u) } label: { Text("Wikimedia Commons").font(.caption2).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 4).background(.black.opacity(0.35), in: Capsule()) }.padding(10).accessibilityLabel(tr("Автор фото", "Photo credit")) } }
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 4) { Text(p.name.s).font(.largeTitle.bold()); Text(info.country.s).foregroundStyle(.secondary); if let line = info.line { Text(line.s).padding(.top, 4) } }
                     Group2 {
@@ -33,7 +30,7 @@ private struct PlaceBody: View {
                         RowButton(icon: "building.columns", label: tr("Места", "Sights")) { app.open(.explore(p, "sights")) }; Rule()
                         RowButton(icon: "tram", label: tr("Транспорт", "Transport")) { app.open(.transport(p, nil)) }
                     }
-                    if let s = payHint(p.cc, app.card) { Group2 { Row(icon: "creditcard.trianglebadge.exclamationmark", label: s) } }
+                    if let s = PayCard.of(app.card).hint(p.cc) { Group2 { RowButton(icon: "creditcard.trianglebadge.exclamationmark", label: s) { app.open(.cards) } } }
                     if PHRASES[LANGUAGE[p.cc] ?? ""] != nil { Group2 { RowButton(icon: "character.bubble", label: tr("Разговорник", "Phrasebook")) { app.open(.phrases(p)) } } }
                     if !weather.isEmpty {
                         Heading(tr("Погода", "Weather"))

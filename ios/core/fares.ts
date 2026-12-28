@@ -20,7 +20,7 @@ const day = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n 
 const plus = (at: string, min: number) => new Date(Date.parse(`${at}Z`) + min * 6e4).toISOString().slice(0, 19)
 const gap = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
 type Spot = { lat: number; lon: number }
-const km = (a: Spot, b: Spot) => { const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
+export const km = (a: Spot, b: Spot) => { const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
 export type Ask = { card?: Card; from: string; to: string; a: Spot & { cc: string }; b: Spot & { cc: string }; depart: string; ret?: string; adults: number; ride: 'plane' | 'train' | 'bus' }
 
 /** Примеры: число вариантов, время в пути и цена зависят только от направления и даты, поэтому не прыгают. */
@@ -38,9 +38,20 @@ function demo(q: Ask) {
     return { id: `demo${i}`, price: cut(local(one * (q.ret ? 1.85 : 1)) * q.adults), currency: prefs.currency, airline: { code: '', name: plane ? who : `${who} ${100 + Math.floor(r() * 800)}` }, from: q.from, to: q.to, departAt, arriveAt: plus(departAt, m), returnAt, returnArriveAt: returnAt && plus(returnAt, back), transfers: stops, returnTransfers: q.ret ? stops : undefined, minutes: m, returnMinutes: q.ret ? back : undefined, url: '' }
   }).sort((x, y) => x.price - y.price)
 }
-// По земле примеры есть только там, где между странами вообще ездят
-const LAND = { train: [['RU', 'BY', 'KZ', 'UZ', 'KG'], ['FR', 'DE', 'IT', 'CH', 'AT', 'CZ', 'BE', 'NL', 'ES', 'PL', 'HU', 'SK']], bus: [['RU', 'BY', 'KZ', 'UZ', 'KG', 'GE', 'AM'], ['TR', 'GE'], ['FR', 'DE', 'IT', 'CH', 'AT', 'CZ', 'BE', 'NL', 'ES', 'PT', 'PL', 'HU', 'SK'], ['TH', 'MY', 'SG', 'KH', 'LA']] }
-const drives = (q: Ask) => q.ride === 'plane' ? !!q.from && !!q.to : km(q.a, q.b) < (q.ride === 'train' ? 4200 : 2400) && km(q.a, q.b) > 15 && (q.a.cc === q.b.cc || LAND[q.ride].some((g) => g.includes(q.a.cc) && g.includes(q.b.cc)))
+// По земле примеры есть только там, где между странами вообще ездят, а поезда только там, где есть железная дорога
+const EU = ['FR', 'DE', 'IT', 'ES', 'PT', 'CH', 'AT', 'CZ', 'BE', 'NL', 'LU', 'PL', 'HU', 'SK', 'DK', 'SE', 'NO', 'SI', 'HR', 'RO', 'BG', 'GB', 'RS', 'GR', 'LT', 'LV', 'EE', 'UA', 'MD']
+const LAND = {
+  train: [['RU', 'BY', 'KZ', 'UZ', 'KG', 'TJ'], EU, ['BG', 'RO', 'TR'], ['TH', 'MY', 'SG', 'LA'], ['CN', 'HK', 'LA', 'VN'], ['US', 'CA'], ['GE', 'AM'], ['MA'], ['TN']],
+  bus: [['RU', 'BY', 'KZ', 'UZ', 'KG', 'TJ', 'GE', 'AM', 'AZ'], ['TR', 'GE', 'AM', 'AZ', 'BG', 'GR', 'RO'], [...EU, 'ME', 'BA', 'AL', 'MK', 'FI', 'IE'], ['TH', 'MY', 'SG', 'KH', 'LA', 'VN', 'MM'], ['CN', 'HK', 'MO', 'VN', 'LA'], ['IN', 'NP', 'BD', 'BT'], ['AE', 'OM', 'SA', 'QA', 'KW', 'BH', 'JO'], ['AR', 'CL', 'PE', 'BO', 'BR', 'PY', 'UY', 'EC', 'CO'], ['US', 'CA', 'MX', 'GT'], ['GT', 'SV', 'HN', 'NI', 'CR', 'PA'], ['ZA', 'NA', 'BW', 'ZW', 'MZ', 'ZM', 'SZ', 'LS'], ['KE', 'TZ', 'UG', 'RW', 'BI']],
+}
+const NO_RAIL = new Set(['IS', 'CY', 'MT', 'AE', 'OM', 'QA', 'KW', 'BH', 'YE', 'LB', 'AF', 'LY', 'MV', 'NP', 'BT', 'LA', 'PG', 'MU', 'SC', 'RE', 'JM', 'DO', 'HT', 'BS', 'BB', 'TT', 'GT', 'SV', 'HN', 'NI', 'CR', 'PA', 'CO', 'VE', 'GY', 'SR', 'PY', 'UY', 'EC', 'RW', 'BI', 'SO', 'TD', 'NE', 'CF', 'LR', 'SL', 'GM', 'GW', 'MO', 'BN', 'TL', 'FJ', 'KH', 'PH', 'AL', 'ME'])
+const drives = (q: Ask) => {
+  if (q.ride === 'plane') return !!q.from && !!q.to
+  const far = km(q.a, q.b), train = q.ride === 'train'
+  // Бали и другие острова: по рельсам туда не доехать
+  if (train && (NO_RAIL.has(q.a.cc) || NO_RAIL.has(q.b.cc) || [q.a, q.b].some((p) => p.cc === 'ID' && p.lon > 114.45))) return false
+  return far > 15 && far < (train ? 4200 : 2600) && (q.a.cc === q.b.cc || LAND[q.ride as 'train' | 'bus'].some((g) => g.includes(q.a.cc) && g.includes(q.b.cc)))
+}
 
 // Ссылка из ленты открывает билет на одного. На нескольких ведём в тот же поиск с нужным числом мест
 const seats = (u: string, n: number) => withMarker(n < 2 ? u : u.replace(/(\/search\/[A-Z]{3}\d{4}[A-Z]{3}(?:\d{4})?)1(?:\?.*)?$/, `$1${n}`))

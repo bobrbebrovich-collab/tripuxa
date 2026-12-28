@@ -11,7 +11,7 @@ enum Tab: Hashable { case home, trips, wallet, profile }
 enum Route: Hashable {
     case place(String), flights(Place?, Ride), flightResults(FlightQuery), stays(Place?), stayResults(StayQuery)
     case explore(Place?, String), transport(Place?, String?), planner(Place?), trip(String), about
-    case poi(Poi, Place), stay(Stay, StayQuery), way(String, [Spot]), phrases(Place), translate(Place?), saved, bookings, myReviews
+    case poi(Poi, Place), stay(Stay, StayQuery), way(String, [Spot]), phrases(Place), translate(Place?), saved, bookings, myReviews, cards
 }
 
 struct Root: View {
@@ -27,6 +27,7 @@ struct Root: View {
         .id(app.lang)
         .tint(.accent)
         .environment(\.locale, locale)
+        .environment(\.layoutDirection, L10n.rtl(app.lang) ? .rightToLeft : .leftToRight)
         .environment(\.openURL, OpenURLAction { url in if url.scheme?.hasPrefix("http") == true { InApp.open(url); return .handled }; return .systemAction })
         .preferredColorScheme(app.theme == "light" ? .light : app.theme == "dark" ? .dark : nil)
         .overlay(alignment: .bottom) { ToastView() }
@@ -59,6 +60,7 @@ struct Stack<Content: View>: View {
                 case .stay(let stay, let q): StayPage(stay: stay, query: q)
                 case .way(let title, let spots): WayView(title: title, spots: spots)
                 case .phrases(let place): PhrasesView(place: place)
+                case .cards: CardsView()
                 case .translate(let place): TranslateView(place: place)
                 }
             }
@@ -114,6 +116,8 @@ struct Saved: Codable, Hashable, Identifiable { let poi: Poi; let place: Place; 
     var saved: [Saved] { didSet { store("saved", saved) } }
     func saved(in place: Place?) -> [Poi] { saved.filter { $0.place.id == place?.id }.map(\.poi) }
     var reviews: [String: Review] { didSet { store("reviews", reviews) } }
+    /// Запросы брони, отправленные ресторанам и отелям.
+    var bookings: [Booking] { didSet { store("bookings", bookings) } }
     var realRates = API.live
 
     var lang: String { didSet { save("lang", lang); Prefs.lang = lang } }
@@ -124,17 +128,18 @@ struct Saved: Codable, Hashable, Identifiable { let poi: Poi; let place: Place; 
     var home: Place? { didSet { UserDefaults.standard.set(home.flatMap { try? JSONEncoder().encode($0) }, forKey: "home") } }
 
     init() {
-        let d = UserDefaults.standard, ru = Locale.preferredLanguages.first?.hasPrefix("ru") ?? true
-        lang = d.string(forKey: "lang") ?? (ru ? "ru" : "en")
+        let d = UserDefaults.standard, own = L10n.own(Locale.preferredLanguages), ru = own == "ru"
+        lang = d.string(forKey: "lang") ?? own
         // Валюта берётся из региона телефона, поменять её можно в профиле
-        let own = Locale.current.currency?.identifier ?? ""
+        let cash = Locale.current.currency?.identifier ?? ""
         let land = Locale.current.region?.identifier
-        card = d.string(forKey: "card") ?? (land == "RU" ? "ru" : land == "BY" ? "by" : "intl")
-        currency = d.string(forKey: "currency") ?? (CURRENCIES.contains(own) ? own : ru ? "RUB" : "USD")
+        card = d.string(forKey: "card") ?? PayCard.usual(land)
+        currency = d.string(forKey: "currency") ?? (CURRENCIES.contains(cash) ? cash : ru ? "RUB" : "USD")
         theme = d.string(forKey: "theme") ?? "auto"
         home = d.data(forKey: "home").flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
         saved = Self.read("saved") ?? []
         reviews = Self.read("reviews") ?? [:]
+        bookings = Self.read("bookings") ?? []
         Prefs.lang = lang
         Prefs.currency = currency
         Prefs.card = card

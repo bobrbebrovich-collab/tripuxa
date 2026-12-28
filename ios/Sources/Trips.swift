@@ -362,6 +362,7 @@ extension AppModel {
     func assemble(place: Place, days: Int, pace: Int, level: Int, tickets: Bool, stay: Bool, move: Move?, picks: [Poi], fill: Bool) async throws -> Trip {
         let from = Day.iso(start), to = Day.add(from, days - 1), own = picks.filter { $0.kind != "hotels" }
         var items: [JSON] = []
+        await Live.fill(place)
         let plan = try? await API.call("POST", "/plan", ["place": place.id, "days": days, "travelers": people, "pace": pace, "level": level, "currency": currency], as: PlanBox.self).plan
         if own.isEmpty, let plan, plan.days.contains(where: { !$0.items.isEmpty }) { items = plan.days.flatMap { $0.items.map(\.item) } }
         else {

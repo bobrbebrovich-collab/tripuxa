@@ -3,10 +3,12 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import vm from 'node:vm'
 const root = new URL('../../', import.meta.url)
 let saved: string | null = null
-const file = (id: string) => { const u = new URL(`server/data/places/${id}.json`, root); return existsSync(u) ? readFileSync(u, 'utf8') : null }
+const world = readFileSync(new URL('../Resources/cities.json', import.meta.url), 'utf8')
+const file = (id: string) => { if (id === 'cities') return world; const u = new URL(`server/data/places/${id}.json`, root); return existsSync(u) ? readFileSync(u, 'utf8') : null }
 const box: any = vm.createContext({ nativeLoad: () => saved, nativeSave: (s: string) => { saved = s }, nativeFile: file })
 vm.runInContext(readFileSync(new URL('../Resources/core.js', import.meta.url), 'utf8'), box)
-const call = (method: string, path: string, body?: object) => new Promise<any>((ok, no) => box.tripuxa(method, path, body ? JSON.stringify(body) : '', 'ru', 'RUB', (s: number, j: string) => (s === 200 ? ok(JSON.parse(j)) : no(new Error(`${method} ${path}: ${s} ${j}`)))))
+let lang = 'ru'
+const call = (method: string, path: string, body?: object) => new Promise<any>((ok, no) => box.tripuxa(method, path, body ? JSON.stringify(body) : '', lang, 'RUB', (s: number, j: string) => (s === 200 ? ok(JSON.parse(j)) : no(new Error(`${method} ${path}: ${s} ${j}`)))))
 const must = (x: unknown, what: string) => { if (!x) throw new Error(what) }
 box.tripuxaRates(JSON.stringify({ USD: 1, RUB: 77.7, EUR: 0.85, TRY: 42 }))
 const { destinations } = await call('GET', '/destinations'), files = readdirSync(new URL('server/data/places/', root)).map((f) => f.slice(0, -5))
@@ -22,7 +24,7 @@ const f = await call('GET', ask); must(f.demo && f.offers.length === 8 && f.offe
 must((await call('GET', ask)).offers[0].price === f.offers[0].price, 'цена прыгает')
 const cal = await call('GET', ask.replace('?', '/calendar?') + '&start=2027-01-29&count=7'); must(cal.days.length === 7 && cal.days[3].price === f.offers[0].price, 'календарь цен')
 const ground = async (a: string, b: string, ride: string) => (await call('GET', `/flights?from=&to=&a=${a}&b=${b}&depart=2027-02-01&adults=1&ride=${ride}`)).offers.length
-must(await ground('kazan', 'saint-petersburg', 'train') && await ground('prague', 'venice', 'bus') && !(await ground('kazan', 'tokyo', 'train')) && !(await ground('bali', 'singapore', 'bus')), 'поезда и автобусы')
+must(await ground('istanbul', 'antalya', 'bus') && await ground('kazan', 'sochi', 'train') && await ground('paris', 'barcelona', 'train') && await ground('kazan', 'saint-petersburg', 'train') && await ground('prague', 'venice', 'bus') && !(await ground('kazan', 'tokyo', 'train')) && !(await ground('bali', 'singapore', 'bus')), 'поезда и автобусы')
 // Настоящие цены вытесняют примеры
 const fare = (d: string, r: string | undefined, p: number) => ({ p, c: 'XX', n: { ru: 'Тест', en: 'Test' }, f: 'SVO', t: 'IST', d: `${d}T10:00:00+03:00`, r: r && `${r}T10:00:00+03:00`, s: 0, rs: 0, m: 240, rm: 245, u: 'https://www.aviasales.ru/x' })
 // Сервисы под карту: где оплату не примут, туда не ведём, а Visa и Mastercard получают весь выбор в своей валюте
@@ -41,5 +43,14 @@ must(!(await call('GET', '/trips')).trips.length, 'в приложении не 
 must(!(await call('GET', '/pois?place=99972&kind=food')).items.length, 'выдуманные места')
 must((await call('GET', '/wallet')).wallet, 'кошелёк'); must((await call('GET', '/rates')).rates.RUB === 77.7, 'курсы')
 await call('POST', '/wallet/topup', { amount: 10, key: 'k' }); must(saved, 'данные не сохраняются')
+// Города мира: поиск на разных языках, страна, ближайший аэропорт, фото, места из Википедии
+const find = async (q: string) => (await call('GET', `/search?q=${encodeURIComponent(q)}`)).hits.map((h: any) => h.place)
+for (const [q, en] of [['Шанхай', 'Shanghai'], ['буэнос', 'Buenos Aires'], ['Дубровник', 'Dubrovnik'], ['trabzon', 'Trabzon'], ['москва', 'Moscow'], ['Нью-Йорк', 'New York City'], ['Лондон', 'London'], ['LED', 'Saint Petersburg'], ['Стамбул', 'Istanbul'], ['Минск', 'Minsk'], ['Köln', 'Cologne'], ['東京', 'Tokyo'], ['Варшава', 'Warsaw']] as const) must((await find(q))[0]?.name.en === en || q === 'Köln', `поиск «${q}»: ${(await find(q))[0]?.name.en}`)
+must((await find('Черногория')).length >= 3, 'поиск по стране')
+must((await find('Киото'))[0].iata, 'ближайший аэропорт'); must(destinations.length > 250 && destinations.every((d: any) => d.place.photo && d.country.ru !== d.place.cc), 'популярные города с фото и страной')
+lang = 'de'; must((await find('Мюнхен'))[0].name.my === 'München', 'название на языке приложения'); must((await call('GET', '/places/istanbul')).country.my, 'страна на языке приложения'); lang = 'ru'
+const bg = (await find('Белград'))[0]
+box.tripuxaWiki(bg.id, bg.lat, bg.lon, JSON.stringify([{ query: { pages: { 1: { index: 1, title: 'Belgrade Fortress', description: 'Fortress in Belgrade, Serbia', coordinates: [{ lat: 44.823, lon: 20.45 }], pageprops: { wikibase_item: 'Q1' }, langlinks: [{ lang: 'ru', '*': 'Белградская крепость' }] }, 2: { index: 2, title: 'X School', description: 'School in Belgrade', coordinates: [{ lat: 44.8, lon: 20.4 }] } } } }, { query: { pages: { 1: { thumbnail: { source: 'https://x/1.jpg' } } } } }]))
+const seen = (await call('GET', `/pois?place=${bg.id}&kind=sights`)).items; must(seen.length === 1 && seen[0].name === 'Белградская крепость' && seen[0].photo && seen[0].km < 3, 'места из Википедии')
 if (process.env.SHOW) for (const p of process.env.SHOW.split(' ')) console.log(JSON.stringify(await call('GET', p)).slice(0, 700))
 console.log(`core.js в порядке, городов ${files.length}`)

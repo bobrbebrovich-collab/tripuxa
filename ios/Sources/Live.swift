@@ -43,6 +43,45 @@ enum Live {
         Demo.shared.setFares("\(a)-\(b)", text)
     }
     @MainActor private static var priced: [String: Date] = [:]
+    /// Рестораны, отели и достопримечательности города. Популярные города собраны заранее и лежат в ветке places,
+    /// для остальных статьи рядом находит Википедия, а рестораны Карты Apple.
+    @MainActor static func fill(_ place: Place) async {
+        guard !API.live, Bundle.main.url(forResource: place.id, withExtension: "json", subdirectory: "places") == nil else { return }
+        if let task = filling[place.id] { return await task.value }
+        let task = Task { @MainActor in
+            if let j = try? await json("https://raw.githubusercontent.com/bobrbebrovich-collab/tripuxa/places/\(place.id).json"), let d = try? JSONSerialization.data(withJSONObject: j), let text = String(data: d, encoding: .utf8) { Demo.shared.setPlaces(place.id, text); return }
+            async let food = apple(place, "food")
+            var pages: [Any] = [], more: JSON = [:]
+            for _ in 0..<3 {
+                var q: [String: String] = ["action": "query", "format": "json", "generator": "search", "gsrsearch": "nearcoord:12km,\(place.lat),\(place.lon)", "gsrsort": "incoming_links_desc", "gsrlimit": "150", "gsrnamespace": "0", "prop": "pageprops|coordinates|description|pageimages|langlinks", "ppprop": "wikibase_item", "colimit": "max", "piprop": "thumbnail", "pithumbsize": "960", "pilimit": "max", "lllang": Prefs.lang, "lllimit": "max"]
+                for (k, v) in more { q[k] = "\(v)" }
+                guard let r = try? await json(API.query("https://en.wikipedia.org/w/api.php", q)) as? JSON else { break }
+                pages.append(r)
+                guard let next = r["continue"] as? JSON else { break }
+                more = next
+            }
+            if let d = try? JSONSerialization.data(withJSONObject: pages), let text = String(data: d, encoding: .utf8), !pages.isEmpty { Demo.shared.setWiki(place, text) }
+            let list = await food
+            if !list.isEmpty, let d = try? JSONEncoder().encode(["food": list.map(Known.init)]), let text = String(data: d, encoding: .utf8) { Demo.shared.setPlaces(place.id, text) }
+            // Ничего не пришло: без сети. Когда она появится, спросим снова
+            if pages.isEmpty { filling[place.id] = nil }
+        }
+        filling[place.id] = task
+        await task.value
+    }
+    @MainActor private static var filling: [String: Task<Void, Never>] = [:]
+    /// Место из Карт Apple в том виде, в каком его хранит база.
+    private struct Known: Encodable {
+        let id: String, name: String, sort: String, lat: Double, lon: Double, km: Double, address: String, phone: String?, website: String?, fame = 1
+        init(_ p: Poi) { id = p.id; name = p.name; sort = p.sort ?? ""; lat = p.lat; lon = p.lon; km = p.km ?? 0; address = p.address ?? ""; phone = p.phone; website = p.website }
+    }
+    /// Фото города, для которого в списке нет готового: Викиданные, потом статья Википедии.
+    static func photo(_ id: String) async -> String? {
+        if let j = try? await json("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&property=P18&entity=\(id)") as? JSON, let c = ((j["claims"] as? JSON)?["P18"] as? [JSON])?.first, let f = ((c["mainsnak"] as? JSON)?["datavalue"] as? JSON)?["value"] as? String, f.range(of: "\\.(svg|gif|tiff?)$|flag|coat of|map", options: [.regularExpression, .caseInsensitive]) == nil {
+            return "https://commons.wikimedia.org/wiki/Special:FilePath/\(API.escape(f.replacingOccurrences(of: " ", with: "_")))?width=960"
+        }
+        return await wiki(id)?.photo
+    }
     /// Прогноз норвежской метеослужбы, сутки по местному солнечному времени.
     static func weather(_ p: Place) async -> [Weather] {
         guard let j = try? await json(String(format: "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.3f&lon=%.3f", p.lat, p.lon)) as? JSON, let list = (j["properties"] as? JSON)?["timeseries"] as? [JSON] else { return [] }
@@ -61,7 +100,7 @@ enum Live {
     /// Рассказ о месте из Википедии на языке приложения.
     static func wiki(_ id: String) async -> (text: String, url: URL?, photo: String?)? {
         guard let j = try? await json("https://www.wikidata.org/wiki/Special:EntityData/\(id).json") as? JSON, let e = ((j["entities"] as? JSON)?[id] as? JSON)?["sitelinks"] as? JSON else { return nil }
-        for lang in Prefs.lang == "en" ? ["en"] : ["ru", "en"] {
+        for lang in Prefs.lang == "en" ? ["en"] : ["be", "uk", "kk"].contains(Prefs.lang) ? [Prefs.lang, "ru", "en"] : [Prefs.lang, "en"] {
             guard let title = (e["\(lang)wiki"] as? JSON)?["title"] as? String, let s = try? await json("https://\(lang).wikipedia.org/api/rest_v1/page/summary/\(API.escape(title.replacingOccurrences(of: " ", with: "_")))") as? JSON, let text = s["extract"] as? String, !text.isEmpty else { continue }
             let page = ((s["content_urls"] as? JSON)?["mobile"] as? JSON)?["page"] as? String
             return (text.replacingOccurrences(of: "\\s+([,.;:)])", with: "$1", options: .regularExpression), page.flatMap(URL.init), (s["originalimage"] as? JSON)?["source"] as? String)
@@ -81,6 +120,7 @@ enum Live {
         }.sorted { ($0.km ?? 0) < ($1.km ?? 0) }
     }
     static func pois(_ place: Place, _ kind: String) async throws -> [Poi] {
+        await fill(place)
         let own = try await API.get(API.query("/pois", ["place": place.id, "kind": kind]), as: PoiList.self).items
         return own.isEmpty ? await apple(place, kind) : own
     }

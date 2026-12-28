@@ -9,11 +9,13 @@ import NaturalLanguage
 // MARK: - Перевод на самом телефоне
 
 /// Языки переводчика. Те, которых нет у Apple, открываются в Google Переводчике.
-let LANGS = ["ru", "en", "tr", "ar", "zh", "ja", "ko", "th", "vi", "id", "hi", "fr", "de", "es", "it", "pt", "nl", "pl", "uk", "cs", "el", "hy", "ka", "uz"]
+let LANGS = ["ru", "en", "tr", "ar", "zh", "ja", "ko", "th", "vi", "id", "hi", "fr", "de", "es", "it", "pt", "nl", "pl", "uk", "be", "cs", "sk", "el", "hy", "ka", "az", "kk", "ky", "uz", "tg", "tk", "mn", "bg", "ro", "hu", "sr", "hr", "bs", "sl", "mk", "sq", "sv", "no", "da", "fi", "is", "et", "lv", "lt", "ga", "mt", "he", "fa", "ur", "bn", "ta", "te", "ne", "si", "km", "lo", "my", "ms", "tl", "sw", "am", "af", "zu", "ca", "eu", "gl", "la", "eo"]
 private let NATIVE: Set<String> = ["ru", "en", "tr", "ar", "zh", "ja", "ko", "th", "vi", "id", "hi", "fr", "de", "es", "it", "pt", "nl", "pl", "uk"]
-private let VOICES = ["ru": "ru-RU", "en": "en-GB", "tr": "tr-TR", "ar": "ar-SA", "zh": "zh-CN", "ja": "ja-JP", "ko": "ko-KR", "th": "th-TH", "vi": "vi-VN", "id": "id-ID", "hi": "hi-IN", "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "it": "it-IT", "pt": "pt-PT", "nl": "nl-NL", "pl": "pl-PL", "uk": "uk-UA", "cs": "cs-CZ", "el": "el-GR", "hy": "hy-AM", "ka": "ka-GE", "uz": "uz-UZ"]
+private let VOICES = ["ru": "ru-RU", "en": "en-GB", "tr": "tr-TR", "ar": "ar-SA", "zh": "zh-CN", "ja": "ja-JP", "ko": "ko-KR", "th": "th-TH", "vi": "vi-VN", "id": "id-ID", "hi": "hi-IN", "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "it": "it-IT", "pt": "pt-PT", "nl": "nl-NL", "pl": "pl-PL", "uk": "uk-UA", "cs": "cs-CZ", "sk": "sk-SK", "el": "el-GR", "hy": "hy-AM", "ka": "ka-GE", "az": "az-AZ", "kk": "kk-KZ", "uz": "uz-UZ", "bg": "bg-BG", "ro": "ro-RO", "hu": "hu-HU", "sr": "sr-RS", "hr": "hr-HR", "sl": "sl-SI", "sv": "sv-SE", "no": "nb-NO", "da": "da-DK", "fi": "fi-FI", "et": "et-EE", "lv": "lv-LV", "lt": "lt-LT", "he": "he-IL", "fa": "fa-IR", "ur": "ur-PK", "bn": "bn-IN", "ta": "ta-IN", "te": "te-IN", "ms": "ms-MY", "sw": "sw-KE", "ca": "ca-ES", "eu": "eu-ES", "gl": "gl-ES"]
 func langName(_ code: String) -> String { let n = locale.localizedString(forLanguageCode: code) ?? code; return n.prefix(1).uppercased() + n.dropFirst() }
-func langOf(_ cc: String?) -> String? { cc.flatMap { LANGUAGE[$0] }.map { String($0.prefix(2)) } }
+func langOf(_ cc: String?) -> String? { cc.flatMap { LANGUAGE[$0].map { String($0.prefix(2)) } ?? SPEAKS[$0] } }
+/// Язык страны, для которой нет готового разговорника.
+private let SPEAKS = ["RU": "ru", "BY": "ru", "UA": "uk", "KZ": "kk", "KG": "ky", "TJ": "tg", "TM": "tk", "AZ": "az", "MN": "mn", "PL": "pl", "NL": "nl", "BE": "nl", "LU": "fr", "MC": "fr", "SK": "sk", "HU": "hu", "RO": "ro", "MD": "ro", "BG": "bg", "RS": "sr", "ME": "sr", "HR": "hr", "BA": "bs", "SI": "sl", "MK": "mk", "AL": "sq", "XK": "sq", "SE": "sv", "NO": "no", "DK": "da", "FI": "fi", "IS": "is", "EE": "et", "LV": "lv", "LT": "lt", "CY": "el", "MT": "mt", "IL": "he", "IR": "fa", "PK": "ur", "BD": "bn", "IN": "hi", "NP": "ne", "LK": "si", "KH": "km", "LA": "lo", "MM": "my", "MY": "ms", "BN": "ms", "PH": "tl", "VN": "vi", "CN": "zh", "TW": "zh", "HK": "zh", "MO": "zh", "KR": "ko", "SA": "ar", "QA": "ar", "KW": "ar", "OM": "ar", "BH": "ar", "JO": "ar", "LB": "ar", "EG": "ar", "TN": "ar", "DZ": "ar", "MX": "es", "AR": "es", "CO": "es", "CL": "es", "PE": "es", "CU": "es", "DO": "es", "CR": "es", "PA": "es", "UY": "es", "EC": "es", "BO": "es", "BR": "pt", "KE": "sw", "TZ": "sw", "ET": "am", "SN": "fr", "CI": "fr"]
 func googleTranslate(_ text: String, _ from: String?, _ to: String) -> URL? { webURL("https://translate.google.com/", ["sl": from ?? "auto", "tl": to, "text": text, "op": "translate"]) }
 
 /// Очередь переводов. Сами переводы делает система, см. InterpreterHost.
@@ -173,7 +175,7 @@ struct TranslateView: View {
             guard !ready else { return }
             ready = true
             let own = String(Locale.preferredLanguages.first?.prefix(2) ?? "en"), last = UserDefaults.standard.string(forKey: "translateTo")
-            mine = app.lang == "en" && own != "ru" && LANGS.contains(own) ? own : app.lang
+            mine = app.lang == "en" && LANGS.contains(own) ? own : app.lang
             if place == nil { place = app.currentTrip?.place ?? app.nextTrip?.place }
             other = [langOf(place?.cc), last, mine == "en" ? "ru" : "en"].compactMap { $0 }.first { $0 != mine } ?? "en"
         }

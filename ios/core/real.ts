@@ -3,12 +3,13 @@
  * Цены: билеты на самолёт из ветки prices, всё остальное пока примеры с признаком demo (см. fares.ts).
  */
 import raw from '../../client/preview/data.json'
-import { FX, dests, placeOf, send as fake } from '../../client/preview/transport.ts'
+import { FX, all, dests, placeOf, send as fake } from '../../client/preview/transport.ts'
 import { stayLinks, carLinks } from '../../server/providers/links.ts'
 import { autoPlan } from '../../server/planner.ts'
 import { prefs } from './prefs.ts'
+import { countryOf, fromWiki, popular, search, type Town } from './world.ts'
 import { cardOf, stayShops } from './shops.ts'
-import { calendar, cityOf, offers, stayPrice, type Ask } from './fares.ts'
+import { calendar, cityOf, km, offers, stayPrice, type Ask } from './fares.ts'
 
 type Row = { id: string; name: string; names?: { ru?: string; en?: string }; sort: string; lat: number; lon: number; km: number; address?: string; photo?: string; photoPage?: string; website?: string; phone?: string; cuisine?: string[]; wd?: string; fame: number; amenities?: string[]; stars?: number; hours?: string }
 type City = Record<'sights' | 'nature' | 'food' | 'cafe' | 'bar' | 'shopping' | 'hotels' | 'rental' | 'stations', Row[]>
@@ -17,6 +18,9 @@ function city(id: string): City | null {
   if (!cache.has(id)) { const t = (globalThis as any).nativeFile?.(id); cache.set(id, t ? JSON.parse(t) : null) }
   return cache.get(id)!
 }
+/** Места города вне базы приложения: приходят из сети и дополняют друг друга. */
+export const setPlaces = (id: string, json: string) => { const old = city(id) ?? ({} as City); cache.set(id, { ...old, ...JSON.parse(json) }) }
+export const setWiki = (id: string, lat: number, lon: number, json: string) => setPlaces(id, JSON.stringify(fromWiki(json, { lat, lon }, km)))
 const poi = (r: Row, kind: string) => ({ ...r, names: undefined, name: r.names?.[prefs.lang] || r.names?.en || r.name, nameLocal: r.name, kind, address: r.address ?? '', amenities: r.amenities ?? [] })
 const list = (id: string, kind: keyof City) => (city(id)?.[kind] ?? []).map((r) => poi(r, kind))
 const pax = (q: URLSearchParams) => Number(q.get('adults') ?? 1) || 1
@@ -25,6 +29,9 @@ const cityName = (id: string) => placeOf(id)?.name.en ?? id
 
 function handle(method: string, path: string, body: any): unknown {
   const [p, qs = ''] = path.split('?'), q = new URLSearchParams(qs), [a, id] = p.split('/').filter(Boolean)
+  if (a === 'search') return { hits: search(q.get('q') ?? '', all as unknown as Town[]) }
+  if (a === 'destinations') return { destinations: [...dests, ...popular(all as unknown as Town[])] }
+  if (a === 'places' && id) { const place = placeOf(decodeURIComponent(id)), d = dests.find((x) => x.place.id === place.id); return { place, country: countryOf(place.cc), line: d?.line, highlights: d?.highlights ?? [] } }
   if (a === 'pois') return { items: list(q.get('place')!, q.get('kind') as keyof City), at: '2026-12-16', source: 'tripuxa' }
   if (a === 'stays') {
     const s = { checkin: q.get('checkin')!, checkout: q.get('checkout')!, adults: pax(q), children: [], rooms: 1 }, place = q.get('place')!, card = cardOf(q.get('card')), where = { id: place, cc: placeOf(place)?.cc ?? '', name: cityName(place) }, nights = Math.max(1, Math.round((Date.parse(s.checkout) - Date.parse(s.checkin)) / 864e5))

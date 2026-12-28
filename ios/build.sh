@@ -10,7 +10,8 @@ else SDK=iphonesimulator; TARGET=$(uname -m)-apple-ios17.0-simulator; EXTRA=(-D 
 rm -rf "$APP"; mkdir -p "$APP/img" "$APP/places" "$APP/dish"
 xcrun --sdk $SDK swiftc -swift-version 5 -parse-as-library -O -whole-module-optimization -module-name Tripuxa -target $TARGET -sdk "$(xcrun --sdk $SDK --show-sdk-path)" ${EXTRA[@]+"${EXTRA[@]}"} Sources/*.swift -o "$APP/Tripuxa"
 cp Resources/Info.plist Resources/core.js Resources/globe.png Resources/frost.png Resources/icicles.png "$APP/"
-cp ../server/data/places/*.json "$APP/places/"
+cp ../server/data/places/*.json Resources/cities.json "$APP/places/"
+cp -R Resources/l10n "$APP/l10n"
 cp Resources/dish/* "$APP/dish/"
 [ "$KIND" = phone ] || cp Resources/test/menu.png "$APP/"
 for f in ../client/public/img/*.webp; do case "$f" in *-s.webp) ;; *) cp "$f" "$APP/img/";; esac; done

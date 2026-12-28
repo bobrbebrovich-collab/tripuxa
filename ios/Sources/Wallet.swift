@@ -104,6 +104,7 @@ struct WalletView: View {
             RowButton(icon: "chart.bar", label: tr("Траты за месяц", "Spent this month"), value: cash(w.month.spent, w.main)) { sheet = .month }; Rule()
             RowButton(icon: "gauge.with.needle", label: tr("Лимит на день", "Daily limit"), value: w.dayLimit.map { cash($0, w.main) } ?? tr("Без лимита", "No limit")) { sheet = .limit }; Rule()
             if let best = s.offers.map(\.percent).max() { RowButton(icon: "percent", label: tr("Скидки по карте", "Card discounts"), value: tr("до \(Int(best))%", "up to \(Int(best))%")) { sheet = .offers }; Rule() }
+            RowButton(icon: "globe", label: tr("Где работает моя карта", "Where my card works"), value: PayCard.of(app.card).name) { app.open(.cards) }; Rule()
             RowButton(icon: "coloncurrencysign.arrow.circlepath", label: tr("Перевести цену", "Convert a price")) { sheet = .convert }
         }
         HStack { Heading(tr("Операции", "Activity")); if s.ops.count > 6 { Button(tr("Все", "All")) { sheet = .ops }.fontWeight(.medium) } }

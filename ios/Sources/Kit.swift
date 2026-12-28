@@ -40,6 +40,11 @@ enum Pictures {
     static func cached(_ name: String, _ size: Int) -> UIImage? { cache.object(forKey: "\(name)@\(size)" as NSString) }
     static func load(_ name: String, _ size: Int) async -> UIImage? {
         if let hit = cached(name, size) { return hit }
+        if name.hasPrefix("wd:") {
+            guard let real = await Live.photo(String(name.dropFirst(3))), let image = await load(real, size) else { return nil }
+            cache.setObject(image, forKey: "\(name)@\(size)" as NSString, cost: Int(image.size.width * image.size.height * 4))
+            return image
+        }
         guard let url = url(name) else { return nil }
         let image: UIImage?
         if url.isFileURL { image = await Task.detached(priority: .userInitiated) { decode(url, size) }.value } else {

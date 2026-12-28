@@ -10,8 +10,7 @@ enum Prefs {
     nonisolated(unsafe) static var currency = "RUB"
     nonisolated(unsafe) static var card = "intl"
 }
-func tr(_ ru: String, _ en: String) -> String { Prefs.lang == "en" ? en : ru }
-var locale: Locale { Locale(identifier: Prefs.lang == "en" ? "en_GB" : "ru_RU") }
+var locale: Locale { L10n.locale(Prefs.lang) }
 
 struct APIError: Error { let code: String }
 func errorText(_ e: Error) -> String {
@@ -90,6 +89,9 @@ final class Demo: @unchecked Sendable {
     }
     /// Настоящие цены направления. Пишутся в ту же очередь, поэтому следующий запрос их уже видит.
     func setFares(_ route: String, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaFares")?.call(withArguments: [route, json]) } }
+    /// Места города, скачанные сейчас: файл из ветки places или ответы Википедии.
+    func setPlaces(_ id: String, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaPlaces")?.call(withArguments: [id, json]) } }
+    func setWiki(_ p: Place, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaWiki")?.call(withArguments: [p.id, p.lat, p.lon, json]) } }
     func call(_ method: String, _ path: String, _ body: Data?) async throws -> (Int, Data) {
         let lang = Prefs.lang, currency = Prefs.currency, text = body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
         return try await withCheckedThrowingContinuation { (next: CheckedContinuation<(Int, Data), Error>) in
@@ -107,11 +109,14 @@ final class Demo: @unchecked Sendable {
 
 // MARK: - Данные
 
-struct Txt: Codable, Hashable { let ru: String; let en: String; var s: String { Prefs.lang == "en" ? en : ru } }
+/// Название на двух языках кода и на языке приложения, если он другой.
+struct Txt: Codable, Hashable { let ru: String; let en: String; var my: String? = nil; var ml: String? = nil
+    var s: String { Prefs.lang == "ru" ? ru : Prefs.lang != "en" && ml == Prefs.lang ? my ?? en : tr(ru, en) }
+}
 struct Place: Codable, Hashable, Identifiable {
     let id: String; let name: Txt; let cc: String; let lat: Double; let lon: Double
-    var iata: String?; var photo: String?
-    var ref: JSON { ["id": id, "name": ["ru": name.ru, "en": name.en], "cc": cc, "lat": lat, "lon": lon, "iata": iata ?? "", "photo": photo ?? ""] }
+    var iata: String?; var photo: String?; var wd: String? = nil
+    var ref: JSON { ["id": id, "name": ["ru": name.ru, "en": name.en], "cc": cc, "lat": lat, "lon": lon, "iata": iata ?? "", "photo": photo ?? "", "wd": wd ?? ""] }
 }
 struct Destination: Codable, Identifiable { let place: Place; let country: Txt; let line: Txt; let months: [Int]; let tags: [String]; var id: String { place.id } }
 struct DestinationList: Codable { let destinations: [Destination] }
@@ -143,15 +148,15 @@ struct CheapList: Decodable { let directions: [Cheap] }
 struct Stay: Codable, Hashable, Identifiable {
     let id: String; let name: String; let type: String; let lat: Double; let lon: Double; let km: Double; let stars: Double?; let rating: Double?; let reviews: Int?
     let photo: String?; let amenities: [String]; let total: Double?; let currency: String?; let links: [Partner]?
-    var nameLocal: String? = nil; var website: String? = nil; var phone: String? = nil; var address: String? = nil; var wd: String? = nil; var demo: Bool? = nil
-    var poi: Poi { Poi(id: id, name: name, nameLocal: nameLocal, kind: "hotels", sort: type, lat: lat, lon: lon, km: km, address: address, hours: nil, phone: phone, website: website, cuisine: nil, photo: photo, rating: rating, wd: wd) }
+    var nameLocal: String? = nil; var website: String? = nil; var phone: String? = nil; var address: String? = nil; var wd: String? = nil; var demo: Bool? = nil; var email: String? = nil
+    var poi: Poi { Poi(id: id, name: name, nameLocal: nameLocal, kind: "hotels", sort: type, lat: lat, lon: lon, km: km, address: address, hours: nil, phone: phone, website: website, cuisine: nil, photo: photo, rating: rating, wd: wd, email: email) }
 }
 struct StayResult: Decodable { let configured: Bool; let stays: [Stay]; let links: [Partner] }
 struct StayQuery: Hashable { let place: Place; let checkin: String; let checkout: String; let people: Int; var trip: String? = nil }
 
 struct Poi: Codable, Hashable, Identifiable {
     let id: String; let name: String; let nameLocal: String?; let kind: String; let sort: String?; let lat: Double; let lon: Double; let km: Double?
-    let address: String?; let hours: String?; let phone: String?; let website: String?; let cuisine: [String]?; let photo: String?; let rating: Double?; var wd: String? = nil
+    let address: String?; let hours: String?; let phone: String?; let website: String?; let cuisine: [String]?; let photo: String?; let rating: Double?; var wd: String? = nil; var email: String? = nil
     var isFood: Bool { ["food", "cafe", "bar"].contains(kind) }
     var item: JSON { ["kind": isFood ? "food" : "sight", "title": name, "lat": lat, "lon": lon, "address": address ?? "", "photo": photo ?? "", "ref": id] }
 }
@@ -205,7 +210,7 @@ func cash(_ n: Double, _ currency: String, sign: Bool = false) -> String {
 }
 func currencyName(_ code: String) -> String { let n = locale.localizedString(forCurrencyCode: code) ?? code; return n.prefix(1).uppercased() + n.dropFirst() }
 func plural(_ n: Int, _ one: String, _ few: String, _ many: String, _ en: String, _ ens: String) -> String {
-    if Prefs.lang == "en" { return "\(n) \(n == 1 ? en : ens)" }
+    if Prefs.lang != "ru" { return L10n.count(n, en, ens, Prefs.lang) }
     let a = n % 10, b = n % 100
     return "\(n) \(a == 1 && b != 11 ? one : (2...4).contains(a) && !(12...14).contains(b) ? few : many)"
 }

@@ -31,15 +31,15 @@ struct ProfileView: View {
             }.padding(.vertical, 14).background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             Group2 {
                 RowButton(icon: "bookmark", label: tr("Сохранённое", "Saved"), value: count(app.saved.count + app.favorites.count)) { app.open(.saved) }; Rule()
-                RowButton(icon: "ticket", label: tr("Билеты и жильё", "Tickets and stays"), value: count(bookings)) { app.open(.bookings) }; Rule()
+                RowButton(icon: "ticket", label: tr("Билеты и жильё", "Tickets and stays"), value: count(bookings + app.bookings.count)) { app.open(.bookings) }; Rule()
                 RowButton(icon: "star", label: tr("Мои отзывы", "My reviews"), value: count(app.reviews.count)) { app.open(.myReviews) }; Rule()
                 RowButton(icon: "translate", label: tr("Переводчик", "Translator")) { app.open(.translate(nil)) }
             }
             Group2 {
                 RowButton(icon: "airplane.departure", label: tr("Город вылета", "Home city"), value: app.home?.name.s ?? tr("Не выбран", "Not set")) { pick = true }; Rule()
                 setting("banknote", tr("Валюта", "Currency")) { Picker("", selection: $app.currency) { ForEach(CURRENCIES, id: \.self) { Text($0).tag($0) } } }; Rule()
-                setting("creditcard", tr("Моя карта", "My card")) { Picker("", selection: $app.card) { Text(tr("Российская", "Russian")).tag("ru"); Text(tr("Белорусская", "Belarusian")).tag("by"); Text("Visa, Mastercard").tag("intl") } }; Rule()
-                setting("globe", tr("Язык", "Language")) { Picker("", selection: $app.lang) { Text("Русский").tag("ru"); Text("English").tag("en") } }; Rule()
+                RowButton(icon: "creditcard", label: tr("Моя карта", "My card"), value: PayCard.of(app.card).name) { app.open(.cards) }; Rule()
+                setting("globe", tr("Язык", "Language")) { Picker("", selection: $app.lang) { ForEach(L10n.all, id: \.code) { Text($0.name).tag($0.code) } } }; Rule()
                 setting("circle.lefthalf.filled", tr("Оформление", "Appearance")) { Picker("", selection: $app.theme) { Text(tr("Как в системе", "System")).tag("auto"); Text(tr("Светлое", "Light")).tag("light"); Text(tr("Тёмное", "Dark")).tag("dark") } }
             }
             Group2 {
@@ -85,17 +85,24 @@ struct SavedView: View {
 /// Билеты и жильё из всех поездок.
 struct BookingsView: View {
     @Environment(AppModel.self) private var app
+    @State private var open: Booking?
     var body: some View {
         let list = app.trips.map { t in (t, (t.items ?? []).filter { ["flight", "stay"].contains($0.kind) }) }.filter { !$0.1.isEmpty }
         Page(gap: 22) {
-            if list.isEmpty { Blank(icon: "ticket", title: tr("Билетов пока нет", "No tickets yet")); BigButton(title: tr("Найти билеты", "Find tickets")) { app.open(.flights(nil, .plane)) } }
+            if !app.bookings.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Heading(tr("Запросы брони", "Booking requests"))
+                    Group2 { ForEach(app.bookings) { b in RowButton(icon: b.stay ? "bed.double" : "fork.knife", label: b.poi.name, sub: "\(b.when), \(b.state)") { open = b }; if b != app.bookings.last { Rule() } } }
+                }
+            }
+            if list.isEmpty && app.bookings.isEmpty { Blank(icon: "ticket", title: tr("Билетов пока нет", "No tickets yet")); BigButton(title: tr("Найти билеты", "Find tickets")) { app.open(.flights(nil, .plane)) } }
             ForEach(list, id: \.0.id) { t, items in
                 VStack(alignment: .leading, spacing: 10) {
                     Heading(t.title)
                     Group2 { ForEach(items) { i in Button { app.openTrip(t.id) } label: { ItemRow(item: i, currency: t.currency) }.buttonStyle(Press(scale: 0.99)); if i != items.last { Rule() } } }
                 }
             }
-        }.screen(tr("Билеты и жильё", "Tickets and stays"))
+        }.screen(tr("Билеты и жильё", "Tickets and stays")).sheet(item: $open) { BookingSheet(id: $0.id) }
     }
 }
 struct ReviewsView: View {

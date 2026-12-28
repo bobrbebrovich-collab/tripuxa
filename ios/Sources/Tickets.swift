@@ -82,16 +82,34 @@ extension FlightQuery {
         API.query(base, ["from": from.iata, "to": to.iata, "a": from.id, "alat": "\(from.lat)", "alon": "\(from.lon)", "acc": from.cc, "b": to.id, "blat": "\(to.lat)", "blon": "\(to.lon)", "bcc": to.cc, "depart": depart, "ret": back, "adults": "\(people)", "currency": Prefs.currency, "ride": ride.rawValue, "card": Prefs.card].merging(more) { $1 })
     }
     @MainActor func load() async throws -> FlightResult { await Live.fares(self); return try await API.get(path("/flights"), as: FlightResult.self) }
-    /// Поезда и автобусы: поиск партнёра на ваши города и дату.
+    /// Поезда и автобусы: поиск партнёра на ваши города и дату. Сначала сервисы, где маршрут уже подставлен.
     var ground: [Partner] {
         func slug(_ s: String) -> String { s.lowercased().replacingOccurrences(of: " ", with: "-") }
-        let cis = ["RU", "BY", "KZ", "UZ", "KG", "AM", "GE", "AZ", "TJ", "MD"], asia = ["TH", "VN", "KH", "LA", "MY", "SG", "ID", "PH", "IN", "LK"], europe = ["FR", "DE", "IT", "ES", "PT", "CH", "AT", "CZ", "BE", "NL", "PL", "HU", "SK", "GB", "IE", "DK", "SE", "NO", "HR", "SI", "GR", "RO", "BG"]
+        let cis = ["RU", "BY", "KZ", "UZ", "KG", "AM", "GE", "AZ", "TJ", "MD"], asia = ["TH", "VN", "KH", "LA", "MY", "SG", "ID", "PH", "IN", "LK"], europe = ["FR", "DE", "IT", "ES", "PT", "CH", "AT", "CZ", "BE", "NL", "PL", "HU", "SK", "GB", "IE", "DK", "SE", "NO", "FI", "HR", "SI", "GR", "RO", "BG", "RS", "LT", "LV", "EE", "LU"]
+        let both = [from.cc, to.cc], train = ride == .train
+        func inside(_ list: [String]) -> Bool { both.allSatisfy(list.contains) }
         var out: [Partner] = []
+        if both.contains(where: cis.contains) { out.append(Partner(name: tr("Яндекс Расписания", "Yandex Schedules"), url: API.query("https://rasp.yandex.ru/search/\(train ? "train" : "bus")/", ["fromName": from.name.ru, "toName": to.name.ru, "when": depart]))) }
         if asia.contains(to.cc) { out.append(Partner(name: "12Go", url: API.query("https://12go.asia/en/travel/\(slug(from.name.en))/\(slug(to.name.en))", ["date": depart, "people": "\(people)"]))) }
-        if europe.contains(from.cc), europe.contains(to.cc) { out.append(Partner(name: "Omio", url: ride == .train ? "https://www.omio.com/trains/\(API.escape(slug(from.name.en)))/\(API.escape(slug(to.name.en)))" : "https://www.omio.com/")) }
-        if cis.contains(from.cc) || cis.contains(to.cc) { out.append(Partner(name: tr("Яндекс Расписания", "Yandex Schedules"), url: API.query("https://rasp.yandex.ru/search/\(ride == .train ? "train" : "bus")/", ["fromName": from.name.ru, "toName": to.name.ru, "when": depart]))) }
+        if inside(europe) { out.append(Partner(name: "Omio", url: train ? "https://www.omio.com/trains/\(API.escape(slug(from.name.en)))/\(API.escape(slug(to.name.en)))" : "https://www.omio.com/")) }
         out.append(Partner(name: "Rome2Rio", url: "https://www.rome2rio.com/map/\(API.escape(from.name.en))/\(API.escape(to.name.en))"))
         if let u = webURL("https://www.google.com/maps/dir/", ["api": "1", "origin": "\(from.lat),\(from.lon)", "destination": "\(to.lat),\(to.lon)", "travelmode": "transit"]) { out.append(Partner(name: tr("Google Карты", "Google Maps"), url: u.absoluteString)) }
+        // Перевозчики страны: город и дату выбирают уже на сайте
+        if train {
+            if inside(["RU"]) { out.append(Partner(name: tr("РЖД", "Russian Railways"), url: "https://www.rzd.ru/")) }
+            if inside(["BY"]) { out.append(Partner(name: tr("Белорусская железная дорога", "Belarusian Railway"), url: "https://pass.rw.by/")) }
+            if inside(["US"]) { out.append(Partner(name: "Amtrak", url: "https://www.amtrak.com/")) }
+            if inside(["IT"]) { out.append(Partner(name: "Trenitalia", url: "https://www.trenitalia.com/")) }
+            if inside(["DE"]) { out.append(Partner(name: "Deutsche Bahn", url: "https://www.bahn.de/")) }
+            if inside(["FR"]) { out.append(Partner(name: "SNCF Connect", url: "https://www.sncf-connect.com/")) }
+            if inside(["ES"]) { out.append(Partner(name: "Renfe", url: "https://www.renfe.com/")) }
+            if inside(["GB"]) { out.append(Partner(name: "National Rail", url: "https://www.nationalrail.co.uk/")) }
+            if inside(["TR"]) { out.append(Partner(name: "TCDD", url: "https://ebilet.tcddtasimacilik.gov.tr/")) }
+        } else {
+            if inside(europe + ["TR", "UA"]) || inside(["US", "CA", "MX"]) { out.append(Partner(name: "FlixBus", url: "https://www.flixbus.com/")) }
+            if inside(["TR"]) { out.append(Partner(name: "obilet", url: "https://www.obilet.com/")) }
+            if inside(["IN"]) { out.append(Partner(name: "redBus", url: "https://www.redbus.in/")) }
+        }
         return out
     }
     func item(_ o: Offer?, demo: Bool, links: [Partner]) -> JSON {
@@ -144,6 +162,8 @@ struct FlightResultsView: View {
         } } }.scrollIndicators(.hidden).scrollClipDisabled()
     }
     @ViewBuilder private func offers(_ r: FlightResult) -> some View {
+        // У поездов и автобусов сначала живой поиск, примерные варианты ниже
+        if q.ride != .plane, !r.offers.isEmpty { Partners(title: tr("Билеты и расписание", "Tickets and timetable"), links: links); Heading(tr("Примерно так", "Roughly like this")).padding(.top, 6) }
         let all = r.offers.filter { !direct || $0.transfers == 0 }.sorted { fast ? ($0.minutes ?? .max) < ($1.minutes ?? .max) : $0.price < $1.price }
         if !r.offers.isEmpty {
             HStack {
@@ -153,12 +173,12 @@ struct FlightResultsView: View {
             if r.exact == false { Text(tr("Ближайшие даты", "Nearest dates")).font(.headline) }
         }
         ForEach(all) { o in Button { open = o } label: { TicketView(offer: o, query: q, dates: r.exact == false) }.buttonStyle(Press(scale: 0.985)) }
-        if all.isEmpty { Blank(icon: q.ride.icon, title: q.ride == .plane ? tr("Билетов не нашлось", "No flights found") : tr("Здесь лучше самолётом", "Better to fly")) }
+        if all.isEmpty { Blank(icon: q.ride.icon, title: q.ride == .plane ? tr("Билетов не нашлось", "No flights found") : tr("Здесь лучше самолётом", "Better to fly")); if q.ride != .plane { BigButton(title: tr("Показать самолёты", "Show flights")) { withAnimation { q.ride = .plane } } } }
         if let near = r.near?.filter({ !direct || $0.transfers == 0 }), !near.isEmpty {
             Heading(tr("Соседние даты", "Nearby dates")).padding(.top, 6)
             ForEach(near) { o in Button { open = o } label: { TicketView(offer: o, query: q, dates: true) }.buttonStyle(Press(scale: 0.985)) }
         }
-        Partners(title: all.isEmpty ? tr("Поискать у партнёров", "Search with partners") : tr("Проверить цену", "Check the price"), links: links)
+        if q.ride == .plane || r.offers.isEmpty { Partners(title: all.isEmpty ? tr("Поискать у партнёров", "Search with partners") : tr("Проверить цену", "Check the price"), links: links) }
     }
 }
 private func stops(_ n: Int) -> String { n == 0 ? tr("прямой", "direct") : plural(n, "пересадка", "пересадки", "пересадок", "stop", "stops") }
@@ -206,7 +226,7 @@ private struct FlightSheet: View {
             HStack(spacing: 10) {
                 if query.trip != nil { BigButton(title: tr("Выбрать", "Choose")) { try await take() } }
                 else {
-                    BigButton(title: tr("Купить", "Buy"), disabled: page == nil) { if let page { InApp.open(page) } }
+                    BigButton(title: demo ? tr("Найти билет", "Find a ticket") : tr("Купить", "Buy"), disabled: page == nil) { if let page { InApp.open(page) } }
                     SideButton(icon: "suitcase", label: tr("В поездку", "Add to a trip")) { add = true }
                 }
             }
@@ -267,6 +287,7 @@ private let STAY_KINDS: [(id: String, ru: String, en: String)] = [("", "Все",
 extension StayQuery {
     /// Жильё города. Для городов вне нашей базы отели находят Карты Apple.
     func load(_ currency: String) async throws -> StayResult {
+        await Live.fill(place)
         let r = try await API.get(API.query("/stays", ["place": place.id, "checkin": checkin, "checkout": checkout, "adults": "\(people)", "currency": currency, "card": Prefs.card]), as: StayResult.self)
         if !r.stays.isEmpty { return r }
         return StayResult(configured: false, stays: await Live.apple(place, "hotels").map(stay), links: r.links)
@@ -315,6 +336,7 @@ struct StayPage: View {
     @Environment(AppModel.self) private var app
     let stay: Stay, query: StayQuery
     @State private var add = false
+    @State private var book = false
     private var trip: Trip? { app.trips.first { $0.id == query.trip } }
     private var item: JSON { stay.item }
     var body: some View {
@@ -326,21 +348,22 @@ struct StayPage: View {
             }
             if !stay.amenities.isEmpty { Group2 { ForEach(stay.amenities, id: \.self) { a in if let x = AMENITIES[a] { Row(icon: x.0, label: tr(x.1, x.2)); if a != stay.amenities.last { Rule() } } } } }
             if let links = stay.links, !links.isEmpty { Partners(title: tr("Проверить цену", "Check the price"), links: links) }
+            if query.trip != nil, Contact.able(stay.poi) { Group2 { RowButton(icon: "envelope", label: tr("Написать отелю", "Write to the hotel")) { book = true } } }
         } foot: {
             HStack(spacing: 10) {
                 if let id = query.trip {
                     if now { BigButton(title: tr("Выбрать другое", "Choose another"), soft: true) { app.open(.stayResults(query)) } }
                     else { BigButton(title: tr("Выбрать", "Choose")) { try await app.put(item, in: id); Haptic.good(); app.openTrip(id) } }
                 } else {
-                    BigButton(title: tr("Забронировать", "Book"), disabled: page == nil) { if let page { InApp.open(page) } }
+                    BigButton(title: tr("Забронировать", "Book")) { book = true }
                     SideButton(icon: "suitcase", label: tr("В поездку", "Add to a trip")) { add = true }
                 }
                 SideButton(icon: saved ? "bookmark.fill" : "bookmark", label: tr("Сохранить", "Save")) { app.toggle(stay.poi, query.place) }
             }
         }
+        .sheet(isPresented: $book) { BookSheet(poi: stay.poi, place: query.place, stay: query, links: stay.links ?? []) }.tour("room") { book = true }
         .sheet(isPresented: $add) { AddSheet(place: query.place, start: query.checkin, end: query.checkout, items: [item]) }
     }
-    private var page: URL? { (stay.links?.first?.url).flatMap { URL(string: $0) } }
 }
 extension Stay {
     var item: JSON { var j = poi.item; j["kind"] = "stay"; j["day"] = 0; j["cost"] = total.orNull; j["note"] = caption; j["url"] = (links?.first?.url ?? "") + (demo == true ? "#demo" : ""); return j }

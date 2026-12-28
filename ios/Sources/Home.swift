@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @State private var search = false
+    @State private var shown = 12
     private let services: [(String, String, String, Route)] = [
         ("airplane", "Самолёт", "Flights", .flights(nil, .plane)), ("tram.fill", "Поезд", "Trains", .flights(nil, .train)), ("bus.fill", "Автобус", "Buses", .flights(nil, .bus)), ("bed.double.fill", "Жильё", "Stays", .stays(nil)),
         ("fork.knife", "Рестораны", "Food", .explore(nil, "food")), ("building.columns.fill", "Места", "Sights", .explore(nil, "sights")), ("car.fill", "Транспорт", "Transport", .transport(nil, nil)), ("translate", "Переводчик", "Translate", .translate(nil)),
@@ -26,11 +27,12 @@ struct HomeView: View {
             if !Net.shared.on { Label(tr("Нет интернета", "Offline"), systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary) }
             Heading(tr("Популярное", "Popular"))
             if app.failed { Retry { Task { await app.loadHome() } } }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 18) { ForEach(app.destinations.filter { $0.place.photo != nil }.prefix(12)) { d in
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 18) { ForEach(app.destinations.filter { $0.place.photo != nil }.prefix(shown)) { d in
                 Button { app.open(.place(d.id)) } label: {
                     VStack(alignment: .leading, spacing: 2) { Photo(name: d.place.photo, size: 620).aspectRatio(0.86, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.bottom, 5); Text(d.place.name.s).font(.body.weight(.semibold)).foregroundStyle(Color.primary); Text(d.country.s).font(.footnote).foregroundStyle(.secondary) }
                 }.buttonStyle(Press())
             } }
+            if app.destinations.count > shown { BigButton(title: tr("Показать ещё", "Show more"), soft: true) { withAnimation { shown += 24 } } }
         }
         .screen(tr("Куда поедем?", "Where to?"), large: true)
         .refreshable { await app.loadHome(); await app.loadTrips() }
