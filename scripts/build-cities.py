@@ -91,6 +91,18 @@ def overture():
 BAD = re.compile(r'\.(svg|gif|tiff?|pdf|webm|ogv)$|flag|coat|\bcoa\b|wappen|blason|escudo|bras[aã]o|\bmap\b|karte|locat|logo|seal of|emblem|герб|флаг|карта|satellite|landsat|sentinel|\bISS\b|NASA|aerial view of the airport', re.I)
 COLLAGE = re.compile(r'montage|collage|коллаж|combined|composite', re.I)
 
+# Где в Викиданных коллаж или случайный снимок, город показывает его главное место: статья английской Википедии
+LANDMARK = {'Las Palmas de Gran Canaria': 'Playa de Las Canteras', 'Turin': 'Mole Antonelliana', 'Thessaloníki': 'White Tower of Thessaloniki', 'Odesa': 'Odesa Opera and Ballet Theater', 'Ufa': 'Monument to Salavat Yulayev', 'Makhachkala': 'Grand Mosque of Makhachkala', 'Volgograd': 'The Motherland Calls', 'Yaroslavl': 'Church of Elijah the Prophet, Yaroslavl', 'Jaipur': 'Hawa Mahal', 'Kolkata': 'Victoria Memorial, Kolkata', 'Baku': 'Flame Towers', 'Cusco': 'Cusco Cathedral', 'Chongqing': 'Hongya Cave', 'Krabi': 'Railay Beach', 'Hua Hin': 'Mrigadayavan Palace', 'Kathmandu': 'Boudhanath', 'Porto': 'Dom Luís I Bridge', 'Cancún': 'Isla Mujeres', 'Agra': 'Taj Mahal', "Xi'an": 'Giant Wild Goose Pagoda', 'Podgorica': 'Millennium Bridge (Podgorica)', 'Aktau': 'Aktau'}
+SCENES = TMP / 'scenes.json'
+
+
+def scenes():
+    if not SCENES.exists() and os.environ.get('ONLY') != 'file':
+        r = api('en.wikipedia.org', action='query', prop='pageimages', piprop='name', pilimit='50', redirects='1', titles='|'.join(LANDMARK.values()))
+        back = {x['to']: x['from'] for x in r['query'].get('redirects', [])}
+        SCENES.write_text(json.dumps({back.get(p['title'], p['title']): p['pageimage'] for p in r['query']['pages'] if p.get('pageimage')}, ensure_ascii=False))
+    return json.loads(SCENES.read_text()) if SCENES.exists() else {}
+
 
 def main():
     geo, add = cities()
@@ -136,7 +148,7 @@ def main():
                     have[bare[p['title']]]['photos'].append(p['pageimage'].replace('_', ' '))
         STORE.write_text(json.dumps(have, ensure_ascii=False))
     ok = lambda c, e: bool(e and e['at'] and km((c[4], c[5]), e['at']) < 45)
-    out, taken = [], set()
+    out, taken, view = [], set(), scenes()
     for c in rows:
         e = have.get(wd(c)); e = e if ok(c, e) else None
         q = wd(c) if e or hit[c[0]] else ''
@@ -146,6 +158,8 @@ def main():
         l = {**(hit[c[0]][7] if hit[c[0]] else {}), **(e['labels'] if e else {})}
         photos = e['photos'] if e else []
         photo = next((p for p in photos if not BAD.search(p) and not COLLAGE.search(p)), None) or next((p for p in photos if not BAD.search(p)), '')
+        if str(c[0]) in top and view.get(LANDMARK.get(c[1])) and not BAD.search(view[LANDMARK[c[1]]].replace('_', ' ')):
+            photo = view[LANDMARK[c[1]]]
         en, ru = c[1], c[2] or l.get('ru') or c[1]
         out.append([str(c[0]), c[3], c[4], c[5], c[7], photo.replace(' ', '_'), q, c[6], en, ru] + ['' if (l.get(k) or en) == en else l[k] for k in LANGS[2:]])
     file = ROOT / 'ios/Resources/cities.json'
