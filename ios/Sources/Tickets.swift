@@ -96,7 +96,7 @@ extension FlightQuery {
         if inside(europe) { out.append(Partner(name: "Omio", url: train ? "https://www.omio.com/trains/\(API.escape(slug(from.name.en)))/\(API.escape(slug(to.name.en)))" : "https://www.omio.com/")) }
         // Lux Express: страница маршрута, где уже подставлены города
         let lux = [slug(from.name.en), slug(to.name.en)].map { $0 == "saint-petersburg" ? "st-petersburg" : $0 }.joined(separator: "-")
-        if !train, LUX.contains(lux) { out.append(Partner(name: "Lux Express", url: "https://luxexpress.eu/\(["ru", "lv", "lt", "pl"].contains(Prefs.lang) ? Prefs.lang : "en")/routes/\(lux)/")) }
+        if !train, LUX.contains(lux) { out.append(Partner(name: "Lux Express", url: "https://luxexpress.eu/en/routes/\(lux)/")) }
         out.append(Partner(name: "Rome2Rio", url: "https://www.rome2rio.com/map/\(API.escape(from.name.en))/\(API.escape(to.name.en))"))
         if let u = webURL("https://www.google.com/maps/dir/", ["api": "1", "origin": "\(from.lat),\(from.lon)", "destination": "\(to.lat),\(to.lon)", "travelmode": "transit"]) { out.append(Partner(name: tr("Google Карты", "Google Maps"), url: u.absoluteString)) }
         // Перевозчики страны: город и дату выбирают уже на сайте
