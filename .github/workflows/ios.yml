@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: ['ios/**', 'client/public/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      only: {description: 'Снять только эти экраны, через пробел', default: ''}
 permissions:
   contents: write
 concurrency: {group: "ios-${{ github.ref }}", cancel-in-progress: true}
@@ -11,6 +13,7 @@ jobs:
   # Файл для телефона отдаётся сразу, снимки экранов идут рядом
   # Mac на GitHub бывает занят, поэтому просим сразу два вида машин
   phone:
+    if: ${{ !inputs.only }}
     strategy:
       fail-fast: false
       matrix: {mac: [macos-15, macos-15-intel]}
@@ -40,7 +43,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: {part: [1, 2, 3]}
+      matrix: {part: "${{ fromJSON(inputs.only && '[0]' || '[1, 2, 3]') }}"}
     steps:
       - uses: actions/checkout@v4
       - name: Xcode 26
@@ -48,10 +51,11 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           mkdir -p /tmp/result
       - name: Экраны в симуляторе
+        env: {PART: "${{ matrix.part }}", ONLY: "${{ inputs.only }}"}
         run: |
           set -o pipefail
           bash ios/build.sh sim 2>&1 | tee /tmp/result/compile-sim.txt
-          PART=${{ matrix.part }} bash ios/shots.sh /tmp/result 2>&1 | tee /tmp/result/shots.txt
+          bash ios/shots.sh /tmp/result 2>&1 | tee /tmp/result/shots.txt
       - name: Отдать результат
         if: ${{ always() }}
         run: |

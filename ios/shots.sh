@@ -17,6 +17,7 @@ shot() { # экран тема угол
   if grep -q app.tripuxa /tmp/apps.txt; then echo "$name: работает"; else echo "$name: УПАЛО"; FAIL=1; fi
 }
 WAIT=60 shot home light
+for s in ${ONLY:-}; do WAIT=60 shot "$s" light; done
 if [ "${PART:-1}" = 1 ]; then
   for s in home profile trip trip2 trip3 hotel stays dish review food frozen; do shot $s light; done
   shot frozen dark; shot frozen light 38; shot trip dark
