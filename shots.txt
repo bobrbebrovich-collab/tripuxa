@@ -1,0 +1,16 @@
+home-light: работает
+train-light: работает
+bus-light: работает
+cards-light: работает
+food-light: работает
+tickets-light: работает
+home@de-light: работает
+words-light: работает
+2026-12-28 21:46:50.380 Df Tripuxa[5816:5b24] (Foundation) Tripuxa: home первый экран через 2.5 с
+2026-12-28 21:48:02.450 Df Tripuxa[8467:7723] (Foundation) Tripuxa: train первый экран через 4.2 с
+2026-12-28 21:49:09.534 Df Tripuxa[11798:9576] (Foundation) Tripuxa: bus первый экран через 4.1 с
+2026-12-28 21:50:20.132 Df Tripuxa[15005:b2fd] (Foundation) Tripuxa: cards первый экран через 2.7 с
+2026-12-28 21:51:27.885 Df Tripuxa[18454:d390] (Foundation) Tripuxa: food первый экран через 2.7 с
+2026-12-28 21:52:36.808 Df Tripuxa[21356:ef07] (Foundation) Tripuxa: tickets первый экран через 3.0 с
+2026-12-28 21:53:46.409 Df Tripuxa[24453:10ba9] (Foundation) Tripuxa: home первый экран через 3.5 с
+2026-12-28 21:55:00.406 Df Tripuxa[28326:12f27] (Foundation) Tripuxa: words первый экран через 4.1 с

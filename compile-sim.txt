@@ -1,0 +1,2 @@
+out/sim/Tripuxa.app/Info.plist: OK
+out/sim/Tripuxa.app: replacing existing signature
