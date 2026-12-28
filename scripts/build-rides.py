@@ -60,6 +60,11 @@ def date(t):
     try: return dt.date(int(t[:4]), int(t[4:6]), int(t[6:8]))
     except ValueError: return None
 
+def brand(n):
+    """Имя перевозчика так, как его знают люди."""
+    n = re.sub(r'-(eu|tr|gb)$', '', n.strip())
+    return {'SNCF VOYAGEURS': 'SNCF', 'RENFE OPERADORA': 'Renfe', 'RENFE VIAJEROS': 'Renfe', 'DB Fernverkehr AG': 'Deutsche Bahn', 'AS Lux Express Estonia': 'Lux Express', 'ELRON': 'Elron'}.get(n, n)
+
 def sec(t):
     h, m, s = t.strip().split(':'); return int(h) * 3600 + int(m) * 60 + int(s or 0)
 
@@ -76,7 +81,7 @@ def read(name, start):
     routes = {}
     for r in rows('routes.txt'):
         t = int(r['route_type'] or 3); kind = 'train' if t == 2 or 100 <= t < 200 else 'bus' if t == 3 or 200 <= t < 300 or 700 <= t < 800 else None
-        if kind: a = agency.get(r.get('agency_id', ''), first); routes[r['route_id']] = (kind, re.sub(r'-(eu|tr|gb)$', '', a['agency_name']), (a.get('agency_fare_url') or a.get('agency_url') or '').split('?')[0], a['agency_timezone'])
+        if kind: a = agency.get(r.get('agency_id', ''), first); routes[r['route_id']] = (kind, brand(a['agency_name']), (a.get('agency_fare_url') or a.get('agency_url') or '').split('?')[0].replace('http://', 'https://'), a['agency_timezone'])
     days = defaultdict(int); full = (1 << DAYS) - 1
     for c in rows('calendar.txt'):
         a, b = date(c['start_date']) or dt.date.min, date(c['end_date']) or dt.date.max; week = [c[d] == '1' for d in ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')]
