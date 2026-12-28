@@ -188,15 +188,17 @@ private struct ReplaceSheet: View {
 struct Done: Decodable {}
 struct ItemRow: View {
     let item: Item, currency: String
+    /// Билеты и жильё: цена стоит под названием, чтобы не сжимать его.
+    private var big: Bool { ["flight", "stay"].contains(item.kind) }
     var body: some View {
         HStack(spacing: 12) {
-            if !["flight", "stay"].contains(item.kind), let time = item.time { Text(time).font(.subheadline.weight(.medium)).monospacedDigit().frame(width: 46, alignment: .leading) } else { Image(systemName: item.ride?.icon ?? KIND_ICON[item.kind] ?? "mappin").foregroundStyle(.secondary).frame(width: 46, alignment: .leading) }
+            if !big, let time = item.time { Text(time).font(.subheadline.weight(.medium)).monospacedDigit().frame(width: 46, alignment: .leading) } else { Image(systemName: item.ride?.icon ?? KIND_ICON[item.kind] ?? "mappin").foregroundStyle(.secondary).frame(width: 46, alignment: .leading) }
             VStack(alignment: .leading, spacing: 1) { Text(item.title).multilineTextAlignment(.leading).lineLimit(2); if let n = item.note, !n.isEmpty { Text(n).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2) }
+                if big, let c = item.cost, c > 0 { HStack(spacing: 8) { Text(money(c, currency)).fontWeight(.semibold).monospacedDigit(); if item.demo { DemoTag() } }.padding(.top, 3) }
                 if !item.booked && item.cost == nil && ["flight", "stay"].contains(item.kind) { Text(tr("Узнать цену", "Check the price")).font(.subheadline.weight(.medium)).foregroundStyle(Color.accent).padding(.top, 3) } }
             Spacer(minLength: 6)
             if item.booked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).accessibilityLabel(tr("Забронировано", "Booked")) }
-            if item.demo { DemoTag() }
-            if let c = item.cost, c > 0 { Text(money(c, currency)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
+            if !big, let c = item.cost, c > 0 { if item.demo { DemoTag() }; Text(money(c, currency)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
         }.foregroundStyle(Color.primary).padding(.leading, 16).padding(.vertical, 9).frame(minHeight: 52).contentShape(Rectangle())
     }
 }
@@ -313,9 +315,11 @@ struct PlannerView: View {
     @State private var picking: Int?
     init(place: Place?) { _place = State(initialValue: place) }
     private struct Pick: Identifiable { let id: Int }
+    /// Убранное только из этой поездки: в сохранённом оно остаётся.
+    @State private var drop: Set<String> = []
     var body: some View {
         @Bindable var app = app
-        let mine = app.saved(in: place)
+        let mine = app.saved(in: place).filter { !drop.contains($0.id) }
         Page {
             Group2 {
                 RowButton(label: tr("Откуда", "From"), value: app.home?.name.s ?? tr("Выберите", "Choose")) { picking = 0 }; Rule()
@@ -328,7 +332,7 @@ struct PlannerView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Heading(tr("Сохранённое", "Saved"))
                     Group2 {
-                        ForEach(mine) { p in HStack { Text(p.name).lineLimit(1); Spacer(); Button { if let place { app.toggle(p, place) } } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(width: 44, height: 44) }.accessibilityLabel(tr("Убрать", "Remove")) }.padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52); Rule() }
+                        ForEach(mine) { p in HStack { Text(p.name).lineLimit(1); Spacer(); Button { withAnimation { _ = drop.insert(p.id) } } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(width: 44, height: 44) }.accessibilityLabel(tr("Убрать", "Remove")) }.padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52); Rule() }
                         Toggle(tr("Дополнить другими местами", "Fill in with more places"), isOn: $fill).padding(.horizontal, 16).frame(minHeight: 52)
                     }
                 }

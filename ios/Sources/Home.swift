@@ -4,7 +4,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @State private var search = false
     private let services: [(String, String, String, Route)] = [
-        ("airplane", "Самолёт", "Flights", .flights(nil, .plane)), ("train.side.front.car", "Поезд", "Trains", .flights(nil, .train)), ("bus.fill", "Автобус", "Buses", .flights(nil, .bus)), ("bed.double.fill", "Жильё", "Stays", .stays(nil)),
+        ("airplane", "Самолёт", "Flights", .flights(nil, .plane)), ("tram.fill", "Поезд", "Trains", .flights(nil, .train)), ("bus.fill", "Автобус", "Buses", .flights(nil, .bus)), ("bed.double.fill", "Жильё", "Stays", .stays(nil)),
         ("fork.knife", "Рестораны", "Food", .explore(nil, "food")), ("building.columns.fill", "Места", "Sights", .explore(nil, "sights")), ("car.fill", "Транспорт", "Transport", .transport(nil, nil)), ("translate", "Переводчик", "Translate", .translate(nil)),
     ]
     var body: some View {

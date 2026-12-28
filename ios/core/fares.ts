@@ -71,9 +71,12 @@ export function calendar(q: Ask, start: string, count: number) {
   }
   return { demo: !live, days }
 }
+// У сетевых отелей часто не указаны звёзды, но дешёвыми они не бывают
+const CHAIN = /hilton|marriott|hyatt|sheraton|radisson|novotel|pullman|sofitel|crowne plaza|renaissance|westin|m[öo]venpick|intercontinental|swiss[oô]tel|wyndham grand/i
+const LUXURY = /ritz|four seasons|st\.? regis|mandarin oriental|peninsula|shangri|waldorf|conrad|kempinski|raffles|fairmont|bulgari|park hyatt|grand hyatt/i
 /** Пример цены жилья: зависит от города, типа и звёзд. */
-export function stayPrice(place: string, h: { id: string; sort: string; stars?: number; km: number }, nights: number, adults: number) {
-  const tier = Number(dests.find((d) => d.place.id === place)?.tier ?? 2), base = [28, 28, 42, 62][Math.min(3, Math.max(0, tier))]!, kind = h.sort === 'hostel' ? 0.45 : h.sort === 'guest_house' ? 0.75 : h.sort === 'apartment' ? 1.05 : [0, 0.6, 0.75, 1, 1.6, 2.8][Math.round(h.stars ?? 3)] ?? 1
+export function stayPrice(place: string, h: { id: string; sort: string; stars?: number; km: number; nameLocal?: string }, nights: number, adults: number) {
+  const tier = Number(dests.find((d) => d.place.id === place)?.tier ?? 2), base = [55, 55, 78, 115][Math.min(3, Math.max(0, tier))]!, kind = h.sort === 'hostel' ? 0.45 : h.sort === 'guest_house' ? 0.75 : h.sort === 'apartment' ? 1.05 : [0, 0.6, 0.75, 1, 1.6, 2.8][Math.round(h.stars ?? (LUXURY.test(h.nameLocal ?? '') ? 5 : CHAIN.test(h.nameLocal ?? '') ? 4 : 3))] ?? 1
   return cut(local(base * kind * (h.km < 1.5 ? 1.15 : 0.95) * (0.85 + rnd(h.id)() * 0.45)) * nights * Math.ceil(adults / 2))
 }
 export const cityOf = (id: string, q: URLSearchParams, side: 'a' | 'b') => placeOf(id) ?? { lat: Number(q.get(`${side}lat`)), lon: Number(q.get(`${side}lon`)), cc: q.get(`${side}cc`) ?? '' }

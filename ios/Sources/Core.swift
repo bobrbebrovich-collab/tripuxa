@@ -132,7 +132,7 @@ struct FareDay: Decodable, Hashable { let date: String; let price: Double? }
 struct FareDays: Decodable { let demo: Bool; let days: [FareDay] }
 enum Ride: String, CaseIterable, Hashable { case plane, train, bus
     var name: String { switch self { case .plane: tr("Самолёт", "Plane"); case .train: tr("Поезд", "Train"); case .bus: tr("Автобус", "Bus") } }
-    var icon: String { switch self { case .plane: "airplane"; case .train: "train.side.front.car"; case .bus: "bus.fill" } }
+    var icon: String { switch self { case .plane: "airplane"; case .train: "tram.fill"; case .bus: "bus.fill" } }
 }
 /// trip: из какой поездки открыли поиск. Выбранное вернётся в неё.
 struct FlightQuery: Hashable { let from: Place; let to: Place; let depart: String; let back: String?; let people: Int; var ride = Ride.plane; var trip: String? = nil }
