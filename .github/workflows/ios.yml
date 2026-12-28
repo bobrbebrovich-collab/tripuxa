@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: {group: ios, cancel-in-progress: true}
+concurrency: {group: "ios-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   # Файл для телефона отдаётся сразу, снимки экранов идут рядом
   phone:

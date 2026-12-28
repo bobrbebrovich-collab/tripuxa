@@ -12,6 +12,7 @@ xcrun --sdk $SDK swiftc -swift-version 5 -parse-as-library -O -whole-module-opti
 cp Resources/Info.plist Resources/core.js Resources/globe.png Resources/frost.png Resources/icicles.png "$APP/"
 cp ../server/data/places/*.json "$APP/places/"
 cp Resources/dish/* "$APP/dish/"
+[ "$KIND" = phone ] || cp Resources/test/menu.png "$APP/"
 for f in ../client/public/img/*.webp; do case "$f" in *-s.webp) ;; *) cp "$f" "$APP/img/";; esac; done
 cp ../client/public/obj/*.webp "$APP/obj/"
 xcrun actool Resources/Assets.xcassets --compile "$APP" --platform $SDK --minimum-deployment-target 17.0 --target-device iphone --app-icon AppIcon --output-partial-info-plist out/icon.plist >/dev/null

@@ -22,7 +22,7 @@ if [ "${PART:-1}" = 1 ]; then
   shot frozen dark; shot frozen light 38; shot trip dark
 fi
 if [ "${PART:-2}" = 2 ]; then
-  for s in tickets train flights planner picked sight way map transport taxi phrases place item pay about; do shot $s light; done
+  for s in tickets train flights planner picked sight way map talk words photo offline transport taxi phrases place item pay about; do shot $s light; done
   shot home dark; shot dish dark; shot wallet light 180
 fi
 xcrun simctl spawn "$ID" log show --last 20m --style compact --predicate 'process == "Tripuxa" AND eventMessage CONTAINS "Tripuxa"' 2>/dev/null | grep -E 'Tripuxa( core)?: ' | head -40

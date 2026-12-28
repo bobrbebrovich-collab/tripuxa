@@ -236,7 +236,7 @@ private struct AmountField: View {
     func body(_ b: JSON) -> JSON { let s = b.keys.sorted().map { "\($0)=\(b[$0]!)" }.joined(separator: "&"); if s != of { of = s; key = UUID().uuidString }; var b = b; b["key"] = key; return b }
 }
 @MainActor private func codes(_ app: AppModel, _ first: [String]) -> [String] { (first + CURRENCIES + app.rates.keys.sorted()).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.filter { app.rates.isEmpty || app.rates[$0] != nil } }
-@MainActor private func convert(_ app: AppModel, _ n: Double, _ from: String, _ to: String) -> Double? { if from == to { return n }; guard let a = app.rates[from], let b = app.rates[to] else { return nil }; return n / a * b }
+@MainActor func convert(_ app: AppModel, _ n: Double, _ from: String, _ to: String) -> Double? { if from == to { return n }; guard let a = app.rates[from], let b = app.rates[to] else { return nil }; return n / a * b }
 private let NO_RATES = { tr("Курс сейчас недоступен. Попробуйте позже.", "Rates are unavailable right now. Try again later.") }
 private let MID = { UserDefaults.standard.object(forKey: "ratesAt") != nil || API.live ? tr("Среднерыночный курс, обновляется раз в день. У банка он будет немного другим.", "Mid-market rate, updated daily. A bank’s rate will differ slightly.") : tr("Нет связи, поэтому курс примерный.", "You are offline, so rates are approximate.") }
 
@@ -320,7 +320,7 @@ private struct SwapSheet: View {
         .onChange(of: from) { old, new in if new == to { to = old } }
     }
 }
-private struct ConvertSheet: View {
+struct ConvertSheet: View {
     @Environment(AppModel.self) private var app
     let main: String
     @State private var text = "100"

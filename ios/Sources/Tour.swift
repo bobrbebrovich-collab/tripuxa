@@ -38,12 +38,13 @@ import SwiftUI
             case "dish", "review": if let p = await poi("food", { $0.website != nil && $0.dishKey != "table" }) { app.homePath = [.poi(p, to)] }
             case "sight": if let p = await poi("sights", { $0.wd != nil && $0.photo != nil }) { app.homePath = [.poi(p, to)] }
             case "way": if let p = await poi("sights", { ($0.km ?? 0) > 1 }) { app.homePath = [.way(p.name, [app.base(to), p.spot])] }
+            case "talk", "words", "photo": app.homePath = [.translate(to)]
             case "phrases": app.homePath = [.phrases(to)]
             case "transport": app.homePath = [.transport(to, nil)]
             case "taxi": app.homePath = [.transport(to, trip.id)]
             case "planner": for p in (try? await Live.pois(to, "sights"))?.prefix(3) ?? [] { app.toggle(p, to) }; app.homePath = [.planner(to)]
             case "trips": app.tab = .trips
-            case "trip", "trip2", "trip3", "item": app.openTrip(trip.id)
+            case "trip", "trip2", "trip3", "item", "offline": app.openTrip(trip.id)
             case "wallet", "frozen", "pay", "topup", "swap", "op": app.tab = .wallet
             case "profile": app.tab = .profile
             case "about": app.homePath = [.about]

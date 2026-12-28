@@ -14,6 +14,7 @@ import Translation
     }
     private static var closer: Closer?
     static func open(_ url: URL, closed: @escaping () -> Void = {}) {
+        guard Net.shared.on else { NotificationCenter.default.post(name: .init("tripuxa.offline"), object: nil); return }
         guard url.scheme?.hasPrefix("http") == true, var top = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { UIApplication.shared.open(url); return }
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
         let page = SFSafariViewController(url: url)
@@ -39,8 +40,13 @@ enum Live {
         do {
             let (data, r) = try await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 15))
             guard (r as? HTTPURLResponse)?.statusCode == 200 else { throw APIError(code: "internal") }
+            Vault.put(url, data)
             return try JSONSerialization.jsonObject(with: data)
-        } catch is URLError { throw APIError(code: "offline") }
+        } catch is URLError {
+            // Без сети годится сохранённая копия
+            if let old = Vault.get(url) { return try JSONSerialization.jsonObject(with: old) }
+            throw APIError(code: "offline")
+        }
     }
     /// Курсы раз в 12 часов. Без сети остаются последние сохранённые.
     static func rates() async -> [String: Double]? {
@@ -189,7 +195,8 @@ enum Shot { case own, site, street, sky, dish
         if out == nil, p.isFood { out = await Pictures.load("dish:" + p.dish, 900).map { ($0, .dish) } }
         if Task.isCancelled && out == nil { return nil }
         if known.count > 160 { known.removeAll() }
-        if let out { known[p.id] = out }
+        // Без сети запасное фото не запоминаем: с сетью найдётся настоящее
+        if let out, out.1 == .own || out.1 == .site || Net.shared.on { known[p.id] = out }
         return out
     }
     static func good(_ i: UIImage) -> Bool { let w = i.size.width * i.scale, h = i.size.height * i.scale; return max(w, h) >= 420 && w / h < 2.8 && w / h > 0.5 && i.cgImage?.alphaInfo != .premultipliedLast }
@@ -244,11 +251,12 @@ struct WayView: View {
         .mapStyle(.standard(elevation: .realistic)).mapControls { MapUserLocationButton(); MapCompass(); MapScaleView() }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    if busy { ProgressView() } else if legs.isEmpty { Text(tr("Дорогу построить не удалось", "Could not find a way")).foregroundStyle(.secondary) } else { Text(duration(max(1, minutes))).font(.title2.bold()).monospacedDigit(); Text("\(km.formatted(.number.precision(.fractionLength(1)).locale(locale))) \(tr("км", "km"))").foregroundStyle(.secondary) }
+                if !busy && legs.isEmpty, let last = spots.last { Pointer(to: last) } else { HStack(alignment: .firstTextBaseline) {
+                    if busy { ProgressView() } else { Text(duration(max(1, minutes))).font(.title2.bold()).monospacedDigit(); Text("\(km.formatted(.number.precision(.fractionLength(1)).locale(locale))) \(tr("км", "km"))").foregroundStyle(.secondary) }
                     Spacer()
                     if !legs.isEmpty { Button(tr("По шагам", "Steps")) { steps = true }.fontWeight(.medium) }
-                }
+                } }
+                if !busy && legs.isEmpty { Note(tr("Дорога по улицам появится, когда будет интернет.", "Street directions will appear once you are online.")) }
                 Picker("", selection: $car) { Text(tr("Пешком", "Walk")).tag(false); Text(tr("На машине", "Drive")).tag(true) }.pickerStyle(.segmented)
                 if spots.count <= 2 { Toggle(tr("От меня", "From my location"), isOn: $fromMe) }
             }.padding(16).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).padding(.horizontal, 12).padding(.bottom, 8)

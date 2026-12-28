@@ -11,7 +11,7 @@ enum Tab: Hashable { case home, trips, wallet, profile }
 enum Route: Hashable {
     case place(String), flights(Place?), flightResults(FlightQuery), stays(Place?), stayResults(StayQuery)
     case explore(Place?, String), transport(Place?, String?), planner(Place?), trip(String), favorites, about
-    case poi(Poi, Place), stay(Stay, StayQuery), way(String, [Spot]), phrases(Place)
+    case poi(Poi, Place), stay(Stay, StayQuery), way(String, [Spot]), phrases(Place), translate(Place?)
 }
 
 struct Root: View {
@@ -31,6 +31,7 @@ struct Root: View {
         .preferredColorScheme(app.theme == "light" ? .light : app.theme == "dark" ? .dark : nil)
         .overlay(alignment: .bottom) { ToastView() }
         .task { await app.start() }
+        .onReceive(NotificationCenter.default.publisher(for: .init("tripuxa.offline"))) { _ in app.say(APIError(code: "offline")) }
     }
 }
 
@@ -56,6 +57,7 @@ struct Stack<Content: View>: View {
                 case .stay(let stay, let q): StayPage(stay: stay, query: q)
                 case .way(let title, let spots): WayView(title: title, spots: spots)
                 case .phrases(let place): PhrasesView(place: place)
+                case .translate(let place): TranslateView(place: place)
                 }
             }
         }
@@ -137,6 +139,8 @@ struct ToastView: View {
         #if DEBUG_TOUR
         Tour.run(self)
         #endif
+        _ = Net.shared
+        Task.detached(priority: .background) { Vault.trim() }
         await loadHome()
         await loadTrips()
         if !API.live, let fresh = await Live.rates() { Demo.shared.setRates(fresh); realRates = true }
