@@ -81,9 +81,13 @@ struct ToastView: View {
 /// Всё, что общее для экранов: настройки, поездки, кошелёк и черновик поиска.
 @MainActor @Observable final class AppModel {
     var tab = Tab.home
-    var homePath: [Route] = [], tripsPath: [Route] = [], walletPath: [Route] = [], profilePath: [Route] = []
+    var homePath: [Route] = []
+    var tripsPath: [Route] = []
+    var walletPath: [Route] = []
+    var profilePath: [Route] = []
     var toast: Toast?
-    var trips: [Trip] = [], tripsLoaded = false
+    var trips: [Trip] = []
+    var tripsLoaded = false
     var wallet: WalletState?
     var rates: [String: Double] = [:]
     var destinations: [Destination] = []
