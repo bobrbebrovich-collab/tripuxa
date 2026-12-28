@@ -13,6 +13,11 @@ shot() { # экран тема угол
   SIMCTL_CHILD_TOUR="$1" SIMCTL_CHILD_THEME="$2" SIMCTL_CHILD_ANGLE="${3:-}" xcrun simctl launch "$ID" app.tripuxa >/dev/null
   sleep "${WAIT:-24}"
   xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/$name.jpg" 2>/dev/null
+  # Пустой экран запуска весит около 60 КБ: ждём ещё и пишем об этом, чтобы отличить медленный запуск от зависания
+  while [ "$(stat -f%z "$OUT/$name.jpg")" -lt 70000 ] && [ $t -lt 4 ]; do
+    t=$((t + 1)); echo "$name: пусто, жду ещё 20 с ($t)"; sleep 20
+    xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/$name.jpg" 2>/dev/null
+  done
   xcrun simctl spawn "$ID" launchctl list > /tmp/apps.txt
   if grep -q app.tripuxa /tmp/apps.txt; then echo "$name: работает"; else echo "$name: УПАЛО"; FAIL=1; fi
 }

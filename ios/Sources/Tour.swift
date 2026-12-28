@@ -5,7 +5,15 @@ import SwiftUI
 @MainActor enum Tour {
     static let env = ProcessInfo.processInfo.environment
     static var angle: Double? { env["ANGLE"].flatMap(Double.init) }
+    /// Сколько прошло от запуска процесса до первого экрана: попадает в журнал съёмки.
+    private static func logLaunch() {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, key: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&key, 4, &info, &size, nil, 0) == 0 else { return }
+        let t = info.kp_proc.p_un.__p_starttime
+        NSLog("Tripuxa: %@ первый экран через %.1f с", env["TOUR"] ?? "", Date().timeIntervalSince1970 - Double(t.tv_sec) - Double(t.tv_usec) / 1e6)
+    }
     static func run(_ app: AppModel) {
+        logLaunch()
         if let theme = env["THEME"] { app.theme = theme }
         app.lang = env["LANGUAGE_CODE"] ?? "ru"
         app.currency = "RUB"
