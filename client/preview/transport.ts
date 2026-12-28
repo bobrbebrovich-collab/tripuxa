@@ -13,7 +13,7 @@ export const dests = raw.destinations as unknown as Dest[], countries = raw.coun
 const cities = (raw.cities as [string, string, string, string, number, number, string][]).map(([id, ru, en, cc, lat, lon, iata]): Place => ({ id, name: { ru, en }, cc, lat, lon, iata, tz: '', wd: '', pop: 0 }))
 const all = [...dests.map((d) => d.place), ...cities]
 // Прежние названия, по которым город ещё ищут
-const OLD: Record<string, string> = { ALA: 'алма-ата', NQZ: 'нур-султан', LED: 'спб' }
+const OLD: Record<string, string> = { ALA: 'алма-ата', NQZ: 'нур-султан', LED: 'спб', DEL: 'дели', MRV: 'минеральные воды' }
 export const placeOf = (id: string) => all.find((p) => p.id === id)!
 const destOf = (id: string) => dests.find((d) => d.place.id === id)
 export const FX: Record<string, number> = { USD: 1, EUR: 0.9, RUB: 90, KZT: 500, UZS: 12600, BYN: 3.2, GEL: 2.7, AMD: 390, TRY: 40, AED: 3.67, GBP: 0.78, UAH: 42, PLN: 3.7, CZK: 21, CHF: 0.8, ILS: 3.4, KGS: 87, AZN: 1.7, MDL: 17, CNY: 7.1, JPY: 150, KRW: 1400, THB: 33, INR: 88, CAD: 1.38, AUD: 1.5, SEK: 9.5, NOK: 10 }
