@@ -1,6 +1,6 @@
 import './shim.ts'
 import { prefs } from './prefs.ts'
-import { setFares } from './fares.ts'
+import { setFares, setRides } from './fares.ts'
 import { send, setPlaces, setRates, setWiki } from './real.ts'
 import { localize } from './world.ts'
 
@@ -12,5 +12,6 @@ import { localize } from './world.ts'
 }
 ;(globalThis as any).tripuxaRates = setRates
 ;(globalThis as any).tripuxaFares = setFares
+;(globalThis as any).tripuxaRides = setRides
 ;(globalThis as any).tripuxaPlaces = setPlaces
 ;(globalThis as any).tripuxaWiki = setWiki

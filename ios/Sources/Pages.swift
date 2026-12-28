@@ -103,7 +103,7 @@ struct PoiPage<Extra: View, Foot: View>: View {
             VStack(alignment: .leading, spacing: 10) {
                 Heading(tr("Типичные блюда", "Typical dishes"))
                 Group2 {
-                    ForEach(taste, id: \.0) { t in Row(label: tr(t.0, t.2), sub: tr(t.1, t.3)); if t.0 != taste.last?.0 || site?.menu != nil { Rule() } }
+                    ForEach(taste, id: \.0) { t in Row(label: trText(t.0, t.2), sub: trText(t.1, t.3)); if t.0 != taste.last?.0 || site?.menu != nil { Rule() } }
                     if let m = site?.menu, let url = URL(string: m) { RowButton(icon: "menucard", label: tr("Меню на сайте", "Menu on the website")) { InApp.open(url) } }
                 }
             }
@@ -136,7 +136,7 @@ extension Poi {
         let names: [String: (String, String)] = ["food": ("Ресторан", "Restaurant"), "cafe": ("Кофейня", "Café"), "bar": ("Бар", "Bar"), "nature": ("Природа", "Nature"), "shopping": ("Магазины", "Shopping"), "stations": ("Станция", "Station"), "rental": ("Аренда авто", "Car hire"), "hotels": ("Отель", "Hotel")]
         let sorts: [String: (String, String)] = ["museum": ("Музей", "Museum"), "gallery": ("Галерея", "Gallery"), "mosque": ("Мечеть", "Mosque"), "church": ("Церковь", "Church"), "temple": ("Храм", "Temple"), "palace": ("Дворец", "Palace"), "castle": ("Замок", "Castle"), "park": ("Парк", "Park"), "beach": ("Пляж", "Beach"), "hostel": ("Хостел", "Hostel"), "guest_house": ("Гостевой дом", "Guest house"), "apartment": ("Апартаменты", "Apartment"), "ferry_terminal": ("Паром", "Ferry"), "tower": ("Башня", "Tower"), "square": ("Площадь", "Square"), "bridge": ("Мост", "Bridge")]
         let base = sorts[sort ?? ""] ?? names[kind] ?? ("Место", "Sight")
-        return tr(base.0, base.1)
+        return trText(base.0, base.1)
     }
 }
 
@@ -173,7 +173,7 @@ struct PhrasesView: View {
             if list.isEmpty { Note(tr("Готовых фраз для этой страны пока нет.", "There are no ready phrases for this country yet.")) } else {
                 Group2 { ForEach(Array(list.enumerated()), id: \.offset) { n, p in
                     HStack(spacing: 0) {
-                        Button { big = p } label: { VStack(alignment: .leading, spacing: 2) { Text(p).font(.body.weight(.semibold)).foregroundStyle(Color.primary); Text(tr(MEANING[n].0, MEANING[n].1)).font(.footnote).foregroundStyle(.secondary) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 16).padding(.vertical, 10).contentShape(Rectangle()) }.buttonStyle(Press(scale: 0.99))
+                        Button { big = p } label: { VStack(alignment: .leading, spacing: 2) { Text(p).font(.body.weight(.semibold)).foregroundStyle(Color.primary); Text(trText(MEANING[n].0, MEANING[n].1)).font(.footnote).foregroundStyle(.secondary) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 16).padding(.vertical, 10).contentShape(Rectangle()) }.buttonStyle(Press(scale: 0.99))
                         if Voice.has(lang) { Button { Voice.say(p, lang) } label: { Image(systemName: "speaker.wave.2").foregroundStyle(Color.accent).frame(width: 52, height: 52) }.accessibilityLabel(tr("Произнести", "Speak")) }
                     }
                     if n < list.count - 1 { Rule() }

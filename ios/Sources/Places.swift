@@ -69,7 +69,7 @@ struct PoiLoader<Content: View>: View {
         ZStack {
             if let items { if items.isEmpty { Blank(icon: "mappin.slash", title: tr("Здесь пока пусто", "Nothing here yet")) } else { content(items) } }
             else if failed { Retry { Task { await load() } } } else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 240) }
-        }.task(id: place.id + kind) { items = nil; await load() }
+        }.task(id: place.id + kind) { items = nil; await load(); if let items { await Shots.ahead(items.prefix(16)) } }
     }
     private func load() async { failed = false; do { let r = try await Live.pois(place, kind); if !Task.isCancelled { items = r } } catch { failed = !Task.isCancelled } }
 }
@@ -87,9 +87,9 @@ struct ExploreView: View {
                 let mine = app.saved(in: place)
                 PoiLoader(place: place, kind: kind) { items in
                     if map { PoiMap(place: place, items: items, full: $full) }
-                    else { Page(gap: 0) { ForEach(items) { p in PoiRow(poi: p, on: mine.contains(p), toggle: { app.toggle(p, place) }) { app.open(.poi(p, place)) }; Divider().padding(.leading, 114) } } }
+                    else { Page(gap: 0) { ForEach(items) { p in PoiRow(poi: p, on: mine.contains(p), toggle: { app.toggle(p, place) }) { app.open(.poi(p, place)) }.task { if let i = items.firstIndex(of: p), i % 4 == 0 { await Shots.ahead(items[min(i + 4, items.count)..<min(i + 12, items.count)]) } }; Divider().padding(.leading, 114) } } }
                 }
-                .safeAreaInset(edge: .top) { ChipRow(options: POI_KINDS.map { (id: $0.id, label: tr($0.ru, $0.en)) }, on: { $0 == kind }) { kind = $0 }.padding(.horizontal, 20).padding(.vertical, 8).background(Color.page).frame(height: full ? 0 : nil).clipped() }
+                .safeAreaInset(edge: .top) { ChipRow(options: POI_KINDS.map { (id: $0.id, label: trText($0.ru, $0.en)) }, on: { $0 == kind }) { kind = $0 }.padding(.horizontal, 20).shadow(color: .black.opacity(0.1), radius: 8, y: 2).padding(.vertical, 8).frame(height: full ? 0 : nil).clipped() }
                 .toolbar(full ? .hidden : .visible, for: .navigationBar, .tabBar)
                 .onChange(of: map) { if !map { full = false } }
                 .tour("map") { map = true }
@@ -139,7 +139,7 @@ struct PoiRow: View {
 private let CUISINE: [String: (String, String)] = ["pizza": ("Пицца", "Pizza"), "pasta": ("Итальянская кухня", "Italian"), "sushi": ("Суши", "Sushi"), "ramen": ("Лапша и супы", "Noodles"), "japanese": ("Японская кухня", "Japanese"), "dumplings": ("Китайская кухня", "Chinese"), "burger": ("Бургеры", "Burgers"), "steak": ("Мясо на гриле", "Grill"), "seafood": ("Морепродукты", "Seafood"), "fish": ("Рыба", "Fish"), "curry": ("Индийская кухня", "Indian"), "padthai": ("Тайская кухня", "Thai"), "nasi": ("Индонезийская кухня", "Indonesian"), "kebab": ("Турецкая кухня", "Turkish"), "hummus": ("Ближневосточная кухня", "Middle Eastern"), "taco": ("Мексиканская кухня", "Mexican"), "french": ("Французская кухня", "French"), "paella": ("Испанская кухня", "Spanish"), "khachapuri": ("Грузинская кухня", "Georgian"), "borscht": ("Русская кухня", "Russian"), "plov": ("Узбекская кухня", "Uzbek"), "khorovats": ("Армянская кухня", "Armenian"), "greek": ("Греческая кухня", "Greek"), "portuguese": ("Португальская кухня", "Portuguese"), "czech": ("Чешская кухня", "Czech"), "tagine": ("Марокканская кухня", "Moroccan"), "salad": ("Вегетарианская кухня", "Vegetarian"), "breakfast": ("Завтраки", "Breakfast")]
 extension Poi {
     var distance: String { guard let km else { return "" }; return km < 1 ? "\(max(50, Int((km * 1000 / 50).rounded() * 50))) \(tr("м от центра", "m from centre"))" : "\(km.formatted(.number.precision(.fractionLength(1)).locale(locale))) \(tr("км от центра", "km from centre"))" }
-    var about: String { kind == "food" ? CUISINE[dishKey].map { tr($0.0, $0.1) } ?? type : type }
+    var about: String { kind == "food" ? CUISINE[dishKey].map { trText($0.0, $0.1) } ?? type : type }
     var caption: String { [rating.map { "★ \($0.formatted(.number.precision(.fractionLength(1)).locale(locale)))" }, about, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
 }
 /// Вид карты. Выбор запоминается для всех карт приложения.

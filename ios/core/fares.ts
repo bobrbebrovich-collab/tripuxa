@@ -1,6 +1,6 @@
 /**
- * Цены в приложении. Настоящие билеты на самолёт приходят из ветки prices (scripts/fares.ts, данные Aviasales).
- * Пока их нет, показываются примеры с признаком demo: экран обязан подписать их «Демо».
+ * Билеты. Цены на самолёт приходят из ветки prices (scripts/fares.ts, данные Aviasales), рейсы поездов и автобусов
+ * из ветки rides (scripts/build-rides.py, открытые расписания перевозчиков). Чего нет в данных, того нет и на экране.
  */
 import { FX, dests, placeOf } from '../../client/preview/transport.ts'
 import { flightLinks, withMarker } from '../../server/providers/links.ts'
@@ -11,34 +11,31 @@ export type Fare = { p: number; c: string; n: { ru: string; en: string }; f: str
 type Feed = { at: string; currency: string; fares: Fare[] }
 const feeds = new Map<string, Feed>()
 /** Swift скачал файл направления и отдал его сюда. */
-export const setFares = (route: string, json: string) => { try { const f = JSON.parse(json) as Feed; if (Array.isArray(f.fares) && f.fares.length) feeds.set(route, f) } catch { /* испорченный файл: останутся примеры */ } }
+export const setFares = (route: string, json: string) => { try { const f = JSON.parse(json) as Feed; if (Array.isArray(f.fares) && f.fares.length) feeds.set(route, f) } catch { /* испорченный файл: остаётся прежний */ } }
 
-const cut = (v: number) => { const step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 2); return Math.round(v / step) * step }
-const local = (usd: number) => cut(usd * (FX[prefs.currency] ?? 1))
-const rnd = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1103515245 + 12345) >>> 0) / 2 ** 32) }
 const day = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
 const plus = (at: string, min: number) => new Date(Date.parse(`${at}Z`) + min * 6e4).toISOString().slice(0, 19)
 const gap = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
 type Spot = { lat: number; lon: number }
 export const km = (a: Spot, b: Spot) => { const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
-export type Ask = { card?: Card; from: string; to: string; a: Spot & { cc: string }; b: Spot & { cc: string }; depart: string; ret?: string; adults: number; ride: 'plane' | 'train' | 'bus' }
+export type Ask = { card?: Card; ida: string; idb: string; from: string; to: string; a: Spot & { cc: string }; b: Spot & { cc: string }; depart: string; ret?: string; adults: number; ride: 'plane' | 'train' | 'bus' }
 
-/** Примеры: число вариантов, время в пути и цена зависят только от направления и даты, поэтому не прыгают. */
-function demo(q: Ask) {
-  const far = km(q.a, q.b), r = rnd(`${q.ride}${q.from}${q.to}${q.depart}`), ru = prefs.lang === 'ru', plane = q.ride === 'plane'
-  const weekday = new Date(`${q.depart}T00:00:00Z`).getUTCDay(), busy = [1.12, 0.94, 0.9, 0.93, 1.08, 1.16, 1.02][weekday]!
-  const way = plane ? far / 13 + 45 : q.ride === 'train' ? far / 1.45 + 20 : far / 1.12 + 30
-  const usd = plane ? far * 0.042 + 38 : q.ride === 'train' ? far * 0.045 + 7 : far * 0.03 + 5
-  const who = plane ? (ru ? 'Самолёт' : 'Plane') : q.ride === 'train' ? (ru ? 'Поезд' : 'Train') : ru ? 'Автобус' : 'Bus'
-  const time = (d: string, i: number, n: number) => { const m = Math.round((330 + ((i + r() * 0.8) * 1050) / n) / 5) * 5; return `${d}T${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00` }
-  const n = plane ? 8 : 5
-  return Array.from({ length: n }, (_, i) => {
-    const stops = plane && far > 1200 ? [0, 1, 0, 1, 0, 2, 1, 0][i]! : 0, m = Math.round((way * (1 + (plane ? 0 : r() * 0.25)) + stops * (95 + r() * 130)) / 5) * 5, back = Math.round((m + 10) / 5) * 5
-    const departAt = time(q.depart, i, n), returnAt = q.ret && time(q.ret, (i + 3) % n, n), one = usd * busy * (stops ? 0.84 - stops * 0.03 : 1) * (0.9 + r() * 0.5)
-    return { id: `demo${i}`, price: cut(local(one * (q.ret ? 1.85 : 1)) * q.adults), currency: prefs.currency, airline: { code: '', name: plane ? who : `${who} ${100 + Math.floor(r() * 800)}` }, from: q.from, to: q.to, departAt, arriveAt: plus(departAt, m), returnAt, returnArriveAt: returnAt && plus(returnAt, back), transfers: stops, returnTransfers: q.ret ? stops : undefined, minutes: m, returnMinutes: q.ret ? back : undefined, url: '' }
-  }).sort((x, y) => x.price - y.price)
+type Rides = { start: string; days: number; who: [string, string][]; stops: string[]; masks: string[]; to: Record<string, number[][]> }
+const rides = new Map<string, Rides>()
+/** Расписание из одного города: Swift скачал файл и отдал его сюда. */
+export const setRides = (city: string, json: string) => { try { const f = JSON.parse(json) as Rides; if (f.to && f.masks) rides.set(city, f) } catch { /* испорченный файл: остаётся прежний */ } }
+const runs = (f: Rides, mask: string, n: number) => n >= 0 && n < f.days && !!(parseInt(mask[mask.length - 1 - (n >> 2)] ?? '0', 16) >> (n & 3) & 1)
+/** Рейсы одного дня. Время местное для каждого вокзала, цену знает только перевозчик. */
+function trips(from: string, to: string, date: string, ride: string) {
+  const f = rides.get(from), n = f ? gap(f.start, date) : -1
+  if (!f || n < 0) return []
+  return (f.to[to] ?? []).filter((x) => (x[4] === 1) === (ride === 'train') && runs(f, f.masks[x[7]!]!, n)).map((x) => {
+    const [at, minutes, land, who, , sa, sb] = x as [number, number, number, number, number, number, number], leave = plus(`${date}T00:00:00`, at), [name, url] = f.who[who]!
+    return { id: `${date}${at}-${minutes}-${who}-${sa}`, price: null, currency: prefs.currency, airline: { code: '', name }, from: f.stops[sa]!, to: f.stops[sb]!, departAt: leave, arriveAt: plus(leave, minutes + land), transfers: 0, minutes, url }
+  }).sort((x, y) => (x.departAt < y.departAt ? -1 : 1))
 }
-// По земле примеры есть только там, где между странами вообще ездят, а поезда только там, где есть железная дорога
+
+// Где по земле вообще ездят: в остальных местах сразу предлагаем самолёт
 const EU = ['FR', 'DE', 'IT', 'ES', 'PT', 'CH', 'AT', 'CZ', 'BE', 'NL', 'LU', 'PL', 'HU', 'SK', 'DK', 'SE', 'NO', 'SI', 'HR', 'RO', 'BG', 'GB', 'RS', 'GR', 'LT', 'LV', 'EE', 'UA', 'MD']
 const LAND = {
   train: [['RU', 'BY', 'KZ', 'UZ', 'KG', 'TJ'], EU, ['BG', 'RO', 'TR'], ['TH', 'MY', 'SG', 'LA'], ['CN', 'HK', 'LA', 'VN'], ['US', 'CA'], ['GE', 'AM'], ['MA'], ['TN']],
@@ -66,8 +63,8 @@ const real = (q: Ask) => {
 const away = (q: Ask, f: Fare) => Math.abs(gap(q.depart, f.d.slice(0, 10))) + (q.ret ? Math.abs(gap(q.ret, f.r!.slice(0, 10))) : 0)
 export function offers(q: Ask) {
   const links = q.ride === 'plane' ? flightShops(flightLinks({ from: q.from, to: q.to, depart: q.depart, ret: q.ret, adults: q.adults, children: 0, infants: 0, business: false }, prefs.lang), q, q.card ?? 'intl') : []
+  if (q.ride !== 'plane') return { configured: true, demo: false, exact: true, reach: drives(q), links, offers: trips(q.ida, q.idb, q.depart, q.ride), back: q.ret ? trips(q.idb, q.ida, q.ret, q.ride) : [] }
   const live = real(q)
-  // Дальше четырёх месяцев настоящих цен нет: там снова примеры
   const around = live ? live.list.filter((f) => Math.abs(gap(q.depart, f.d.slice(0, 10))) <= 10 && (!q.ret || Math.abs(gap(f.d.slice(0, 10), f.r!.slice(0, 10)) - gap(q.depart, q.ret)) <= 4)).sort((x, y) => away(q, x) - away(q, y)) : []
   if (live && around.length) {
     const same = live.list.filter((f) => f.d.startsWith(q.depart) && (!q.ret || f.r!.startsWith(q.ret)))
@@ -75,27 +72,17 @@ export function offers(q: Ask) {
     const rest = around.filter((f) => !same.includes(f)).slice(0, 12).map(live.offer).sort((x, y) => x.price - y.price)
     return { configured: true, demo: false, exact: same.length > 0, at: live.at, links, offers: same.length ? same.slice(0, 20).map(live.offer).sort((x, y) => x.price - y.price) : rest, near: same.length && same.length < 6 ? rest : [] }
   }
-  const list = drives(q) ? demo(q) : []
-  return { configured: true, demo: list.length > 0, exact: true, links, offers: list.map((o) => ({ ...o, url: links[0]?.url ?? '' })) }
+  return { configured: true, demo: false, exact: true, links, offers: [] }
 }
 /** Самая низкая цена на соседние дни, поездка той же длины. */
 export function calendar(q: Ask, start: string, count: number) {
-  const live = real(q), nights = q.ret ? gap(q.depart, q.ret) : 0, days: { date: string; price: number | null }[] = []
+  const live = real(q), nights = q.ret ? gap(q.depart, q.ret) : 0, days: { date: string; price: number | null; trips?: number }[] = []
   for (let i = 0; i < count; i++) {
     const d = day(start, i), ret = q.ret && day(d, nights)
-    const list = live ? live.list.filter((f) => f.d.startsWith(d) && (!ret || f.r!.startsWith(ret))).map((f) => live.offer(f, 0).price) : drives(q) ? demo({ ...q, depart: d, ret }).map((o) => o.price) : []
+    if (q.ride !== 'plane') { days.push({ date: d, price: null, trips: trips(q.ida, q.idb, d, q.ride).length }); continue }
+    const list = live ? live.list.filter((f) => f.d.startsWith(d) && (!ret || f.r!.startsWith(ret))).map((f) => live.offer(f, 0).price) : []
     days.push({ date: d, price: list.length ? Math.min(...list) : null })
   }
-  // Ни одной настоящей цены на эти даты: полоска остаётся с примерами, как и список билетов
-  if (live && !days.some((x) => x.price)) { feeds.delete(`${q.from}-${q.to}`); const sample = calendar(q, start, count); feeds.set(`${q.from}-${q.to}`, live.feed); return sample }
-  return { demo: !live, days }
-}
-// У сетевых отелей часто не указаны звёзды, но дешёвыми они не бывают
-const CHAIN = /hilton|marriott|hyatt|sheraton|radisson|novotel|pullman|sofitel|crowne plaza|renaissance|westin|m[öo]venpick|intercontinental|swiss[oô]tel|wyndham grand/i
-const LUXURY = /ritz|four seasons|st\.? regis|mandarin oriental|peninsula|shangri|waldorf|conrad|kempinski|raffles|fairmont|bulgari|park hyatt|grand hyatt/i
-/** Пример цены жилья: зависит от города, типа и звёзд. */
-export function stayPrice(place: string, h: { id: string; sort: string; stars?: number; km: number; nameLocal?: string }, nights: number, adults: number) {
-  const tier = Number(dests.find((d) => d.place.id === place)?.tier ?? 2), base = [55, 55, 78, 115][Math.min(3, Math.max(0, tier))]!, kind = h.sort === 'hostel' ? 0.45 : h.sort === 'guest_house' ? 0.75 : h.sort === 'apartment' ? 1.05 : [0, 0.6, 0.75, 1, 1.6, 2.8][Math.round(h.stars ?? (LUXURY.test(h.nameLocal ?? '') ? 5 : CHAIN.test(h.nameLocal ?? '') ? 4 : 3))] ?? 1
-  return cut(local(base * kind * (h.km < 1.5 ? 1.15 : 0.95) * (0.85 + rnd(h.id)() * 0.45)) * nights * Math.ceil(adults / 2))
+  return { demo: false, days }
 }
 export const cityOf = (id: string, q: URLSearchParams, side: 'a' | 'b') => placeOf(id) ?? { lat: Number(q.get(`${side}lat`)), lon: Number(q.get(`${side}lon`)), cc: q.get(`${side}cc`) ?? '' }

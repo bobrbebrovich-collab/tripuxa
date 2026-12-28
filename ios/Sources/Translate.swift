@@ -18,8 +18,42 @@ func langOf(_ cc: String?) -> String? { cc.flatMap { LANGUAGE[$0].map { String($
 private let SPEAKS = ["RU": "ru", "BY": "ru", "UA": "uk", "KZ": "kk", "KG": "ky", "TJ": "tg", "TM": "tk", "AZ": "az", "MN": "mn", "PL": "pl", "NL": "nl", "BE": "nl", "LU": "fr", "MC": "fr", "SK": "sk", "HU": "hu", "RO": "ro", "MD": "ro", "BG": "bg", "RS": "sr", "ME": "sr", "HR": "hr", "BA": "bs", "SI": "sl", "MK": "mk", "AL": "sq", "XK": "sq", "SE": "sv", "NO": "no", "DK": "da", "FI": "fi", "IS": "is", "EE": "et", "LV": "lv", "LT": "lt", "CY": "el", "MT": "mt", "IL": "he", "IR": "fa", "PK": "ur", "BD": "bn", "IN": "hi", "NP": "ne", "LK": "si", "KH": "km", "LA": "lo", "MM": "my", "MY": "ms", "BN": "ms", "PH": "tl", "VN": "vi", "CN": "zh", "TW": "zh", "HK": "zh", "MO": "zh", "KR": "ko", "SA": "ar", "QA": "ar", "KW": "ar", "OM": "ar", "BH": "ar", "JO": "ar", "LB": "ar", "EG": "ar", "TN": "ar", "DZ": "ar", "MX": "es", "AR": "es", "CO": "es", "CL": "es", "PE": "es", "CU": "es", "DO": "es", "CR": "es", "PA": "es", "UY": "es", "EC": "es", "BO": "es", "BR": "pt", "KE": "sw", "TZ": "sw", "ET": "am", "SN": "fr", "CI": "fr"]
 func googleTranslate(_ text: String, _ from: String?, _ to: String) -> URL? { webURL("https://translate.google.com/", ["sl": from ?? "auto", "tl": to, "text": text, "op": "translate"]) }
 
+/// Перевод через интернет: открытый сервис MyMemory, ключ не нужен. Помогает, когда язык не скачан или Apple его не знает.
+enum WebTranslator {
+    private struct Reply: Decodable { struct Text: Decodable { let translatedText: String? }; let responseData: Text?; let responseStatus: Status? }
+    private struct Status: Decodable { let code: Int; init(from d: Decoder) throws { let c = try d.singleValueContainer(); code = (try? c.decode(Int.self)) ?? Int((try? c.decode(String.self)) ?? "") ?? 0 } }
+    /// Сервис берёт до 500 байт за раз: длинный текст режем по предложениям, а если надо, то и по словам.
+    static func parts(_ text: String, _ limit: Int = 480) -> [String] {
+        var out: [String] = [], now = ""
+        func add(_ s: String) { if now.utf8.count + s.utf8.count > limit, !now.isEmpty { out.append(now); now = "" }; now += s }
+        text.enumerateSubstrings(in: text.startIndex..., options: [.bySentences, .substringNotRequired]) { _, _, r, _ in
+            let s = String(text[r])
+            if s.utf8.count <= limit { add(s) } else { for w in s.split(separator: " ", omittingEmptySubsequences: false) { if w.utf8.count < limit { add(String(w) + " ") } else { for c in w { add(String(c)) } } } }
+        }
+        if !now.isEmpty { out.append(now) }
+        return out.isEmpty ? [text] : out
+    }
+    private static func one(_ text: String, _ from: String, _ to: String) async throws -> String {
+        let code = { (l: String) in l == "zh" ? "zh-CN" : l }, bare = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard bare.contains(where: \.isLetter) else { return text }
+        guard let u = webURL("https://api.mymemory.translated.net/get", ["q": bare, "langpair": "\(code(from))|\(code(to))"]) else { throw APIError(code: "validation") }
+        let (data, _) = try await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 12)), r = try JSONDecoder().decode(Reply.self, from: data)
+        let n = r.responseStatus?.code ?? 0
+        guard n == 200, let t = r.responseData?.translatedText, !t.isEmpty else { throw APIError(code: n == 429 ? "too_much" : "no_language") }
+        return t + (text.last == "\n" ? "\n" : "")
+    }
+    static func run(_ texts: [String], from: String, to: String) async throws -> [String] {
+        var out: [String] = []
+        for t in texts { var s: [String] = []; for p in parts(t) { try Task.checkCancellation(); s.append(try await one(p, from, to)) }; out.append(s.joined(separator: " ").replacingOccurrences(of: "\n ", with: "\n")) }
+        return out
+    }
+}
+
 /// Очередь переводов. Сами переводы делает система, см. InterpreterHost.
 @MainActor @Observable final class Interpreter {
+    /// Последний перевод пришёл через интернет.
+    var web = false
+    @ObservationIgnored var busy = false
     struct Job { let texts: [String]; let from: String?; let to: String; let done: CheckedContinuation<[String], Error> }
     var tick = 0
     @ObservationIgnored var jobs: [Job] = []
@@ -32,11 +66,25 @@ func googleTranslate(_ text: String, _ from: String?, _ to: String) -> URL? { we
         let known = ["Akşam Menüsü": "Вечернее меню", "Mercimek çorbası": "Чечевичный суп", "Adana kebap": "Адана-кебаб", "Izgara levrek": "Сибас на гриле", "Çoban salatası": "Пастуший салат", "Künefe": "Кюнефе", "Türk kahvesi": "Кофе по-турецки", "Tüm fiyatlara KDV dahildir, servis ücreti ayrıca hesaba eklenir.": "НДС включён в цены, плата за обслуживание добавляется отдельно."]
         return texts.map { known[$0] ?? $0 }
         #else
-        guard Self.can(from, to) else { throw APIError(code: "no_language") }
-        return try await withCheckedThrowingContinuation { jobs.append(Job(texts: texts, from: from, to: to, done: $0)); tick += 1 }
+        // Язык скачан: переводит сам телефон. Не скачан или Apple его не знает: сразу через интернет, без вопросов
+        let source = from ?? Self.guess(texts)
+        if source == to { return texts }
+        let known = Self.can(source, to)
+        var ready = false
+        if known, let source { ready = await Self.ready(source, to) }
+        if ready { do { let r = try await apple(texts, source, to); web = false; return r } catch { try Task.checkCancellation() } }
+        var last: Error = APIError(code: "no_language")
+        if let source { do { let r = try await WebTranslator.run(texts, from: source, to: to); web = true; return r } catch { try Task.checkCancellation(); last = error } }
+        // Интернета нет или дневной запас кончился: система предложит скачать язык
+        if known, !ready { let r = try await apple(texts, source, to); web = false; return r }
+        throw last
         #endif
     }
-    func fail() { let all = jobs; jobs = []; all.forEach { $0.done.resume(throwing: CancellationError()) } }
+    static func guess(_ texts: [String]) -> String? { let r = NLLanguageRecognizer(); r.processString(texts.joined(separator: "\n")); return (r.dominantLanguage?.rawValue).map { String($0.prefix(2)) }.flatMap { LANGS.contains($0) ? $0 : nil } }
+    private func apple(_ texts: [String], _ from: String?, _ to: String) async throws -> [String] {
+        try await withCheckedThrowingContinuation { jobs.append(Job(texts: texts, from: from, to: to, done: $0)); tick += 1 }
+    }
+    func fail() { let all = jobs; jobs = []; busy = false; all.forEach { $0.done.resume(throwing: CancellationError()) } }
     /// Готов ли язык к работе без интернета.
     static func ready(_ a: String, _ b: String) async -> Bool { if a == b { return true }; if #available(iOS 18, *) { return await LanguageAvailability().status(from: Locale.Language(identifier: a), to: Locale.Language(identifier: b)) == .installed }; return false }
 }
@@ -44,8 +92,10 @@ func googleTranslate(_ text: String, _ from: String?, _ to: String) -> URL? { we
     let it: Interpreter
     @State private var config: TranslationSession.Configuration?
     func body(content: Content) -> some View {
-        content.onChange(of: it.tick) { next() }.onAppear { next() }.onDisappear { it.fail() }
+        content.onChange(of: it.tick) { if !it.busy { next() } }.onAppear { if !it.busy { next() } }.onDisappear { it.fail() }
             .translationTask(config) { session in
+                // Пока идёт перевод, новую очередь не запускаем: иначе система оборвёт оба
+                it.busy = true
                 let from = config?.source, to = config?.target
                 while let j = it.jobs.first, j.from.map(Locale.Language.init(identifier:)) == from, Locale.Language(identifier: j.to) == to {
                     it.jobs.removeFirst()
@@ -56,6 +106,7 @@ func googleTranslate(_ text: String, _ from: String?, _ to: String) -> URL? { we
                         j.done.resume(returning: out)
                     } catch { j.done.resume(throwing: error) }
                 }
+                it.busy = false
                 next()
             }
     }
@@ -217,6 +268,7 @@ private func explain(_ e: Error) -> String {
     switch (e as? APIError)?.code {
     case "microphone": tr("Разрешите микрофон и распознавание речи: Настройки, Tripuxa.", "Allow the microphone and speech recognition in Settings, Tripuxa.")
     case "no_speech": tr("Речь на этом языке телефон не распознаёт. Напишите текстом.", "The phone cannot recognise speech in this language. Type instead.")
+    case "too_much": tr("На сегодня бесплатные переводы через интернет закончились. Скачайте язык, и телефон будет переводить сам.", "Free online translations are used up for today. Download the language and the phone will translate by itself.")
     case "no_language": tr("Этот язык переведёт Google Переводчик.", "Google Translate can handle this language.")
     default: tr("Перевести не получилось. Возможно, язык ещё не скачан, а интернета нет.", "Could not translate. The language may not be downloaded and there is no connection.")
     }
@@ -311,6 +363,7 @@ private struct TextTranslate: View {
                         ShareLink(item: out) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel(tr("Поделиться", "Share"))
                     }.font(.title3)
                 }
+                if it.web, !out.isEmpty, note.isEmpty { Text(tr("Перевёл сервис MyMemory через интернет", "Translated online by MyMemory")).font(.caption).foregroundStyle(.secondary) }
                 if !note.isEmpty { Note(note); if let u = googleTranslate(text, from, to) { Button("Google") { InApp.open(u) }.fontWeight(.medium) } }
             }.padding(18).background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             if text.isEmpty {
@@ -329,7 +382,7 @@ private struct TextTranslate: View {
                 tool("bubble.left.and.bubble.right.fill", tr("Разговор", "Talk"), talk)
                 Button { mic() } label: { Image(systemName: ear.lang == nil ? "mic.fill" : "waveform").font(.system(size: 27, weight: .medium)).symbolEffect(.variableColor.iterative, isActive: ear.lang != nil).foregroundStyle(Color.onAccent).frame(width: 76, height: 76).background(ear.lang == nil ? Color.accent : Color.bad, in: Circle()) }.buttonStyle(Press(scale: 0.92)).accessibilityLabel(tr("Сказать голосом", "Speak"))
                 tool("camera.fill", tr("Фото", "Photo"), photo)
-            }.padding(.horizontal, 20).padding(.vertical, 10).background(Color.page)
+            }.padding(.horizontal, 20).padding(.vertical, 10)
         }
         .sheet(isPresented: $price) { ConvertSheet(main: app.currency) }
         .onDisappear { ear.stop(send: false) }

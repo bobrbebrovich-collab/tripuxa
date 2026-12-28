@@ -1,6 +1,6 @@
 /**
  * Данные приложения без сервера. Места, отели, станции и прокат настоящие: база проекта (Overture, OpenStreetMap, Wikidata).
- * Цены: билеты на самолёт из ветки prices, всё остальное пока примеры с признаком demo (см. fares.ts).
+ * Цены: билеты на самолёт из ветки prices, рейсы из ветки rides (см. fares.ts). Цен на жильё в открытых данных нет, их показывает партнёр.
  */
 import raw from '../../client/preview/data.json'
 import { FX, all, dests, placeOf, send as fake } from '../../client/preview/transport.ts'
@@ -9,7 +9,7 @@ import { autoPlan } from '../../server/planner.ts'
 import { prefs } from './prefs.ts'
 import { countryOf, fromWiki, popular, search, type Town } from './world.ts'
 import { cardOf, stayShops } from './shops.ts'
-import { calendar, cityOf, km, offers, stayPrice, type Ask } from './fares.ts'
+import { calendar, cityOf, km, offers, type Ask } from './fares.ts'
 
 type Row = { id: string; name: string; names?: { ru?: string; en?: string }; sort: string; lat: number; lon: number; km: number; address?: string; photo?: string; photoPage?: string; website?: string; phone?: string; cuisine?: string[]; wd?: string; fame: number; amenities?: string[]; stars?: number; hours?: string }
 type City = Record<'sights' | 'nature' | 'food' | 'cafe' | 'bar' | 'shopping' | 'hotels' | 'rental' | 'stations', Row[]>
@@ -39,12 +39,12 @@ function handle(method: string, path: string, body: any): unknown {
   if (a === 'places' && id && !p.endsWith('/weather')) { const place = placeOf(decodeURIComponent(id)), d = dests.find((x) => x.place.id === place.id); return { place, country: countryOf(place.cc), line: d?.line, highlights: d?.highlights ?? [] } }
   if (a === 'pois') return { items: list(q.get('place')!, q.get('kind') as keyof City), at: '2026-12-16', source: 'tripuxa' }
   if (a === 'stays') {
-    const s = { checkin: q.get('checkin')!, checkout: q.get('checkout')!, adults: pax(q), children: [], rooms: 1 }, place = q.get('place')!, card = cardOf(q.get('card')), where = { id: place, cc: placeOf(place)?.cc ?? '', name: cityName(place) }, nights = Math.max(1, Math.round((Date.parse(s.checkout) - Date.parse(s.checkin)) / 864e5))
-    return { configured: true, demo: true, source: 'osm', links: stayShops(stayLinks(cityName(place), s, prefs.lang), where, card), stays: list(place, 'hotels').map((h) => ({ ...h, type: h.sort, total: stayPrice(place, h, nights, s.adults), demo: true, currency: prefs.currency, links: stayShops(stayLinks(`${h.nameLocal}, ${cityName(place)}`, s, prefs.lang, true), where, card) })) }
+    const s = { checkin: q.get('checkin')!, checkout: q.get('checkout')!, adults: pax(q), children: [], rooms: 1 }, place = q.get('place')!, card = cardOf(q.get('card')), where = { id: place, cc: placeOf(place)?.cc ?? '', name: cityName(place) }
+    return { configured: false, source: 'osm', links: stayShops(stayLinks(cityName(place), s, prefs.lang), where, card), stays: list(place, 'hotels').map((h) => ({ ...h, type: h.sort, links: stayShops(stayLinks(`${h.nameLocal}, ${cityName(place)}`, s, prefs.lang, true), where, card) })) }
   }
   if (a === 'flights') {
     if (id === 'cheapest') return { directions: [] }
-    const ask: Ask = { from: q.get('from') ?? '', to: q.get('to') ?? '', a: cityOf(q.get('a')!, q, 'a'), b: cityOf(q.get('b')!, q, 'b'), depart: q.get('depart')!, ret: q.get('ret') ?? undefined, adults: pax(q), ride: (q.get('ride') ?? 'plane') as Ask['ride'], card: cardOf(q.get('card')) }
+    const ask: Ask = { ida: q.get('a') ?? '', idb: q.get('b') ?? '', from: q.get('from') ?? '', to: q.get('to') ?? '', a: cityOf(q.get('a')!, q, 'a'), b: cityOf(q.get('b')!, q, 'b'), depart: q.get('depart')!, ret: q.get('ret') ?? undefined, adults: pax(q), ride: (q.get('ride') ?? 'plane') as Ask['ride'], card: cardOf(q.get('card')) }
     return id === 'calendar' ? calendar(ask, q.get('start')!, Number(q.get('count') ?? 14)) : offers(ask)
   }
   if (a === 'transport' && id === 'local') return { lines: [], stations: list(q.get('place')!, 'stations'), offices: list(q.get('place')!, 'rental') }

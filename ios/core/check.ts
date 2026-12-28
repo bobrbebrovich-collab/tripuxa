@@ -16,16 +16,20 @@ for (const slug of files) {
   must(destinations.some((d: any) => d.place.id === slug), `нет направления ${slug}`)
   const days = 3, { plan } = await call('POST', '/plan', { place: slug, days, travelers: 2, pace: 1, level: 1 }), items = plan.days.flatMap((d: any) => d.items), stays = (await call('GET', `/stays?place=${slug}&checkin=2027-02-01&checkout=2027-02-05&adults=2`)).stays
   must(plan.days.length === days && items.length >= 3, `пустой маршрут ${slug}`); must(new Set(items.map((i: any) => i.ref)).size === items.length, `повтор в маршруте ${slug}`)
-  must(stays.length && stays.every((s: any) => s.total > 0 && s.demo === true && (s.links[0].partner === 'ostrovok' || s.links[0].url.includes('checkin=2027-02-01'))), `жильё ${slug}`)
+  must(stays.length && stays.every((s: any) => s.total === undefined && (s.links[0].partner === 'ostrovok' || s.links[0].url.includes('checkin=2027-02-01'))), `жильё ${slug}`)
   must(plan.estimate.total > 0, `оценка ${slug}`)
 }
 const ask = '/flights?from=MOW&to=IST&a=524901&b=istanbul&depart=2027-02-01&ret=2027-02-06&adults=2'
-const f = await call('GET', ask); must(f.demo && f.offers.length === 8 && f.offers.every((o: any) => o.price > 0 && o.arriveAt > o.departAt && o.url), 'примеры билетов должны быть помечены'); must(f.links[0].url === 'https://www.aviasales.ru/search/MOW0102IST06022?marker=831882', `ссылка на билеты: ${f.links[0].url}`)
-must((await call('GET', ask)).offers[0].price === f.offers[0].price, 'цена прыгает')
-const cal = await call('GET', ask.replace('?', '/calendar?') + '&start=2027-01-29&count=7'); must(cal.days.length === 7 && cal.days[3].price === f.offers[0].price, 'календарь цен')
-const ground = async (a: string, b: string, ride: string) => (await call('GET', `/flights?from=&to=&a=${a}&b=${b}&depart=2027-02-01&adults=1&ride=${ride}`)).offers.length
-must(await ground('istanbul', 'antalya', 'bus') && await ground('kazan', 'sochi', 'train') && await ground('paris', 'barcelona', 'train') && await ground('kazan', 'saint-petersburg', 'train') && await ground('prague', 'venice', 'bus') && !(await ground('kazan', 'tokyo', 'train')) && !(await ground('bali', 'singapore', 'bus')), 'поезда и автобусы')
-// Настоящие цены вытесняют примеры
+const f = await call('GET', ask); must(!f.demo && !f.offers.length, 'без данных о ценах приложение их не выдумывает'); must(f.links[0].url === 'https://www.aviasales.ru/search/MOW0102IST06022?marker=831882', `ссылка на билеты: ${f.links[0].url}`)
+// Рейсы по земле: только из расписания, по дням, со временем каждого вокзала
+const ground = (a: string, b: string, ride: string, day = '2027-02-01', more = '') => call('GET', `/flights?from=&to=&a=${a}&b=${b}&depart=${day}&adults=1&ride=${ride}${more}`)
+must((await ground('istanbul', 'antalya', 'bus')).reach && (await ground('paris', 'barcelona', 'train')).reach && !(await ground('kazan', 'tokyo', 'train')).reach && !(await ground('bali', 'singapore', 'bus')).reach, 'где ездят по земле')
+box.tripuxaRides('paris', JSON.stringify({ start: '2027-01-30', days: 5, who: [['Тест', 'https://example.com/']], stops: ['А', 'Б'], masks: ['4', '10'], to: { barcelona: [[600, 400, 0, 0, 1, 0, 1, 0], [1380, 120, -60, 0, 1, 0, 1, 0], [500, 300, 0, 0, 1, 0, 1, 1], [700, 900, 0, 0, 0, 0, 1, 0]] } }))
+const rail = await ground('paris', 'barcelona', 'train'); must(rail.offers.length === 2 && rail.offers[0].departAt === '2027-02-01T10:00:00' && rail.offers[0].price === null && rail.offers[1].arriveAt === '2027-02-02T00:00:00' && rail.offers[1].minutes === 120, 'поезда из расписания')
+must((await ground('paris', 'barcelona', 'train', '2027-02-03')).offers.length === 1 && !(await ground('paris', 'barcelona', 'train', '2027-02-09')).offers.length && !(await ground('paris', 'barcelona', 'train', '2027-01-20')).offers.length && (await ground('paris', 'barcelona', 'bus')).offers.length === 1, 'дни движения')
+must((await ground('barcelona', 'paris', 'train', '2027-01-31', '&ret=2027-02-01')).back.length === 2, 'обратный рейс')
+box.tripuxaRides('paris', 'мусор'); must((await ground('paris', 'barcelona', 'train')).offers.length === 2, 'испорченное расписание')
+// Цены на самолёт
 const fare = (d: string, r: string | undefined, p: number) => ({ p, c: 'XX', n: { ru: 'Тест', en: 'Test' }, f: 'SVO', t: 'IST', d: `${d}T10:00:00+03:00`, r: r && `${r}T10:00:00+03:00`, s: 0, rs: 0, m: 240, rm: 245, u: 'https://www.aviasales.ru/x' })
 // Сервисы под карту: где оплату не примут, туда не ведём, а Visa и Mastercard получают весь выбор в своей валюте
 const names = async (path: string) => { const r = await call('GET', path); return (r.links as { partner: string; url: string }[]) }

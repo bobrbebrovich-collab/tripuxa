@@ -61,4 +61,4 @@ func tr(_ ru: Phrase, _ en: Phrase) -> String {
     }
 }
 /// Для строк из таблиц, где текст лежит в переменной.
-@_disfavoredOverload func tr(_ ru: String, _ en: String) -> String { Prefs.lang == "ru" ? ru : Prefs.lang == "en" ? en : L10n.find(en, Prefs.lang) }
+func trText(_ ru: String, _ en: String) -> String { Prefs.lang == "ru" ? ru : Prefs.lang == "en" ? en : L10n.find(en, Prefs.lang) }

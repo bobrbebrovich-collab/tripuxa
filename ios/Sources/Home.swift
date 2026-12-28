@@ -18,7 +18,7 @@ struct HomeView: View {
                 Button { app.open(s.3) } label: {
                     VStack(spacing: 7) {
                         Image(systemName: s.0).font(.system(size: 23, weight: .medium)).foregroundStyle(Color.accent).frame(width: 60, height: 60).background(Color.surface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                        Text(tr(s.1, s.2)).font(.caption.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.75)
+                        Text(trText(s.1, s.2)).font(.caption.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.75)
                     }.frame(maxWidth: .infinity)
                 }.buttonStyle(Press(scale: 0.92))
             } }

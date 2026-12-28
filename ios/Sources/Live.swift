@@ -37,12 +37,21 @@ enum Live {
     }
     /// Цены Aviasales по направлению. Файлы обновляет GitHub два раза в день; нет файла, значит, остаются примеры.
     @MainActor static func fares(_ q: FlightQuery) async {
+        if !API.live, q.ride != .plane { return await rides([q.from] + (q.back == nil ? [] : [q.to])) }
         guard !API.live, q.ride == .plane, let a = q.from.iata, let b = q.to.iata, !a.isEmpty, !b.isEmpty, priced["\(a)-\(b)"].map({ Date.now.timeIntervalSince($0) > 3600 }) ?? true else { return }
         priced["\(a)-\(b)"] = .now
         guard let j = try? await json("https://raw.githubusercontent.com/bobrbebrovich-collab/tripuxa/prices/\(a)-\(b).json"), let d = try? JSONSerialization.data(withJSONObject: j), let text = String(data: d, encoding: .utf8) else { return }
         Demo.shared.setFares("\(a)-\(b)", text)
     }
     @MainActor private static var priced: [String: Date] = [:]
+    /// Расписание поездов и автобусов из города: открытые данные перевозчиков из ветки rides.
+    @MainActor private static func rides(_ cities: [Place]) async {
+        for c in cities where priced["rides:" + c.id].map({ Date.now.timeIntervalSince($0) > 6 * 3600 }) ?? true {
+            guard let j = try? await json("https://raw.githubusercontent.com/bobrbebrovich-collab/tripuxa/rides/\(API.escape(c.id)).json"), let d = try? JSONSerialization.data(withJSONObject: j), let text = String(data: d, encoding: .utf8) else { continue }
+            priced["rides:" + c.id] = .now
+            Demo.shared.setRides(c.id, text)
+        }
+    }
     /// Рестораны, отели и достопримечательности города. Популярные города собраны заранее и лежат в ветке places,
     /// для остальных статьи рядом находит Википедия, а рестораны Карты Apple.
     @MainActor static func fill(_ place: Place) async {
@@ -215,6 +224,24 @@ enum Shot { case own, site, street, sky, dish
     /// Свой снимок, потом сайт заведения. Нет ни того, ни другого: у еды фото блюда, у остального вид на само здание.
     static func find(_ p: Poi) async -> (UIImage, Shot)? {
         if let hit = known[p.id] { return hit }
+        // Список и загрузка наперёд могут попросить одно и то же фото: ищем его один раз
+        if let now = going[p.id] { return await now.value }
+        let task = Task { await search(p) }
+        going[p.id] = task
+        let r = await task.value
+        going[p.id] = nil
+        return r
+    }
+    private static var going: [String: Task<(UIImage, Shot)?, Never>] = [:]
+    /// Фото следующих строк грузим заранее, по четыре сразу: к прокрутке они уже готовы.
+    static func ahead(_ list: some Sequence<Poi>) async {
+        let need = list.filter { known[$0.id] == nil && going[$0.id] == nil }
+        for i in stride(from: 0, to: need.count, by: 4) {
+            if Task.isCancelled { return }
+            await withTaskGroup(of: Void.self) { g in for p in need[i..<min(i + 4, need.count)] { g.addTask { _ = await find(p) } } }
+        }
+    }
+    private static func search(_ p: Poi) async -> (UIImage, Shot)? {
         var out: (UIImage, Shot)?
         if let name = p.photo, !name.isEmpty, let i = await Pictures.load(name, 900) { out = (i, .own) }
         if out == nil, let site = await Sites.shared.of(p.website, name: p.name) { for u in site.photos.prefix(4) { if let i = await Pictures.load(u, 900), good(i) { out = (i, .site); break } } }
@@ -257,7 +284,7 @@ struct PlacePhoto: View {
             .task(id: poi.id) { empty = false; let r = await Shots.find(poi)?.0; if Task.isCancelled { return }; withAnimation(.easeOut(duration: 0.2)) { found = r; empty = r == nil } }
             .task(id: poi.id) {
                 early = nil
-                try? await Task.sleep(for: .seconds(1.5))
+                try? await Task.sleep(for: .seconds(0.4))
                 guard !Task.isCancelled, found == nil, Shots.hit(poi.id) == nil else { return }
                 let r = await Shots.quick(poi)
                 if !Task.isCancelled, found == nil { withAnimation(.easeOut(duration: 0.2)) { early = r } }

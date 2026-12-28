@@ -375,8 +375,8 @@ extension AppModel {
         }
         if tickets, let home, home.id != place.id {
             let ride: Ride = (home.iata ?? "").isEmpty || (place.iata ?? "").isEmpty ? .train : .plane, q = FlightQuery(from: home, to: place, depart: from, back: days > 1 ? to : nil, people: people, ride: ride), found = try? await q.load()
-            let links = ride == .plane ? found?.links ?? [] : q.ground, offer = found?.exact == false ? nil : found?.offers.min { $0.price < $1.price }
-            items.append(q.item(offer, demo: found?.demo == true, links: links))
+            let links = ride == .plane ? found?.links ?? [] : q.ground, offer = found?.exact == false ? nil : ride == .plane ? found?.offers.min { ($0.price ?? .infinity) < ($1.price ?? .infinity) } : found?.offers.first { Day.time($0.departAt) >= "07:00" } ?? found?.offers.first
+            items.append(q.item(offer, links: links))
         }
         if stay {
             let q = StayQuery(place: place, checkin: from, checkout: max(to, Day.add(from, 1)), people: people)

@@ -131,7 +131,7 @@ extension WalletOp {
     var icon: String { kind == "pay" ? Tripuxa.category(category).icon : kind == "swap" ? "arrow.up.arrow.down" : "plus" }
     var name: String { kind == "pay" ? title : kind == "swap" ? tr("Обмен валюты", "Currency exchange") : tr("Пополнение", "Top-up") }
 }
-private func category(of op: WalletOp) -> String { let c = category(op.category); return tr(c.ru, c.en) }
+private func category(of op: WalletOp) -> String { let c = category(op.category); return trText(c.ru, c.en) }
 private func dayLabel(_ d: String) -> String { d == Day.today ? tr("Сегодня", "Today") : d == Day.add(Day.today, -1) ? tr("Вчера", "Yesterday") : Day.date(d).formatted(.dateTime.day().month(.wide).locale(locale)) }
 private struct OpList: View {
     let ops: [WalletOp], open: (WalletOp) -> Void
@@ -194,7 +194,7 @@ private struct MonthSheet: View {
         SheetPage(title: tr("Траты за месяц", "Spent this month")) {
             if w.month.by.isEmpty { Blank(icon: "creditcard", title: tr("Покупок пока нет", "No purchases yet")) } else {
                 Text(cash(w.month.spent, w.main)).font(.system(size: 40, weight: .bold)).monospacedDigit().frame(maxWidth: .infinity)
-                Group2 { ForEach(w.month.by, id: \.self) { b in let c = category(b.category); Row(icon: c.icon, label: tr(c.ru, c.en), value: cash(b.amount, w.main)); if b != w.month.by.last { Rule() } } }
+                Group2 { ForEach(w.month.by, id: \.self) { b in let c = category(b.category); Row(icon: c.icon, label: trText(c.ru, c.en), value: cash(b.amount, w.main)); if b != w.month.by.last { Rule() } } }
                 if w.month.saved > 0 { Group2 { Row(icon: "percent", label: tr("Сэкономлено на скидках", "Saved with discounts"), value: cash(w.month.saved, w.main)) } }
             }
         }
@@ -202,7 +202,7 @@ private struct MonthSheet: View {
 }
 private struct OffersSheet: View {
     let offers: [DiscountOffer]
-    var body: some View { SheetPage(title: tr("Скидки по карте", "Card discounts")) { Group2 { ForEach(offers, id: \.self) { o in let c = category(o.category); Row(icon: c.icon, label: tr(c.ru, c.en), value: "\(Int(o.percent))%", strong: true); if o != offers.last { Rule() } } }; Note(tr("Примеры: договоров с партнёрами пока нет", "These are examples. There are no partner deals yet, so discounts apply to test purchases only.")) } }
+    var body: some View { SheetPage(title: tr("Скидки по карте", "Card discounts")) { Group2 { ForEach(offers, id: \.self) { o in let c = category(o.category); Row(icon: c.icon, label: trText(c.ru, c.en), value: "\(Int(o.percent))%", strong: true); if o != offers.last { Rule() } } }; Note(tr("Примеры: договоров с партнёрами пока нет", "These are examples. There are no partner deals yet, so discounts apply to test purchases only.")) } }
 }
 
 // MARK: - Действия
@@ -281,7 +281,7 @@ private struct PaySheet: View {
         let note = n > 0 && cost == nil ? NO_RATES() : cost == nil ? tr("Доступно \(cash(w.total, w.main))", "\(cash(w.total, w.main)) available") : short ? tr("Не хватает денег, на счёте \(cash(left, cost!.currency))", "Not enough money: \(cash(left, cost!.currency))") : tr("Спишется ", "You pay ") + cash(cost!.sum, cost!.currency) + (cost!.off > 0 ? tr(", скидка ", ", discount ") + cash(cost!.off, cost!.currency) : "")
         SheetPage(title: tr("Пробная покупка", "Test purchase"), tall: true) {
             AmountField(text: $text, currency: $currency, list: codes(app, [w.main, currencyOf(trip?.place.cc)].compactMap { $0 }), note: note, bad: short)
-            ChipRow(options: CATEGORIES.map { (id: $0.id, label: tr($0.ru, $0.en)) }, on: { $0 == kind }) { kind = $0 }
+            ChipRow(options: CATEGORIES.map { (id: $0.id, label: trText($0.ru, $0.en)) }, on: { $0 == kind }) { kind = $0 }
             Group2 {
                 TextField(tr("Что покупаете: ужин, музей, такси", "What you are buying: dinner, taxi"), text: $title).padding(.horizontal, 16).frame(minHeight: 52)
                 if !app.trips.isEmpty { Rule(); Picker("", selection: $tripId) { Text(tr("Не записывать", "Do not add")).tag(""); ForEach(app.trips) { Text($0.title).tag($0.id) } }.pickerRow(tr("Записать в поездку", "Add to a trip")) }

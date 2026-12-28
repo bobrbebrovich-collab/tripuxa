@@ -11,7 +11,7 @@ struct PayCard: Identifiable, Hashable {
     var title: String { id == "ru" ? tr("Мир и карты банков России", "Mir and Russian bank cards") : id == "by" ? tr("Белкарт и карты банков Беларуси", "Belkart and Belarusian bank cards") : name }
     var name: String { id == "ru" ? tr("Мир", "Mir") : id == "by" ? tr("Белкарт", "Belkart") : id == "kg" ? tr("Элкарт", "Elcart") : brand }
     /// Страны, которые стоит показать, даже если туда ещё не собирались.
-    var lands: [String] { home.sorted() + (id == "ru" ? Self.mir.sorted() : []) }
+    var lands: [String] { home.sorted() + (id == "ru" ? Self.mir.sorted() + Self.qr.keys.sorted() : Self.near[id]?.sorted() ?? []) }
     static let all = [
         PayCard(id: "intl", brand: "Visa, Mastercard"), PayCard(id: "amex", brand: "American Express"), PayCard(id: "unionpay", brand: "UnionPay"), PayCard(id: "jcb", brand: "JCB"), PayCard(id: "diners", brand: "Diners Club, Discover"),
         PayCard(id: "ru", brand: "Мир", home: ["RU", "BY"]), PayCard(id: "by", brand: "Белкарт", home: ["BY"]), PayCard(id: "uz", brand: "Humo, Uzcard", home: ["UZ"]), PayCard(id: "kg", brand: "Элкарт", home: ["KG"]), PayCard(id: "am", brand: "ArCa", home: ["AM"]),
@@ -21,25 +21,45 @@ struct PayCard: Identifiable, Hashable {
     /// Карта, которую чаще всего выпускают в стране телефона.
     static func usual(_ land: String?) -> String { land == "RU" ? "ru" : land == "BY" ? "by" : land == "CN" ? "unionpay" : "intl" }
 
+    /// «Не везде» только там, где карту берут в большинстве мест. Берут в меньшинстве: честное «нет».
     enum Works { case yes, maybe, no }
-    // «Мир» за пределами России и Беларуси: где сеть подключена хотя бы частично
-    private static let mir: Set<String> = ["CU", "IR", "VE", "NI", "TJ", "MN", "VN", "MM", "KZ"]
+    // «Мир» за границей: без оговорок только здесь. В Казахстане, Армении, Вьетнаме, Таджикистане и ещё нескольких странах
+    // его обслуживают один-два банка, для человека в магазине это «нет»
+    private static let mir: Set<String> = ["CU"]
+    private static let asia: Set<String> = ["CN", "HK", "MO", "TW", "SG", "MY", "TH", "JP", "KR", "VN", "ID", "PH", "LA", "KH", "MN"]
+    private static let amex: Set<String> = ["GB", "IE", "CA", "AU", "NZ", "JP", "SG", "HK", "TW", "KR", "TH", "FR", "IT", "ES", "PT", "GR", "DE", "AT", "CH", "NL", "BE", "SE", "NO", "DK", "FI", "MX", "BR", "AR", "AE", "IL"]
+    private static let jcb: Set<String> = ["KR", "TW", "HK", "MO", "SG", "TH", "ID", "VN", "PH", "MY", "CN", "US"]
+    private static let diners: Set<String> = ["CA", "MX", "GB", "IE", "DE", "AT", "CH", "IT", "ES", "HR", "IN", "BR", "AR", "CL", "CO", "EC", "PE", "AE", "TR"]
+    private static let near = ["unionpay": asia, "amex": amex.union(["US"]), "jcb": jcb.union(["JP"]), "diners": diners.union(["US", "JP", "CN", "KR"])]
+    private static let shut: Set<String> = ["RU", "CU", "IR", "KP", "SY"]
+    /// Оплата по QR из приложения российского банка: страна и банки. По данным АТОР, май 2026.
+    private static let qr: [String: [String]] = ["TR": ["ВТБ", "МТС Банк"], "TH": ["Сбер", "МТС Банк"], "VN": ["ВТБ", "Сбер", "МТС Банк"], "CN": ["ВТБ"], "EG": ["ВТБ"], "KG": [], "TJ": [], "UZ": []]
     func works(_ cc: String) -> Works {
         if home.contains(cc) { return .yes }
         switch id {
-        case "ru": return Self.mir.contains(cc) ? .maybe : .no
+        case "ru": return Self.mir.contains(cc) ? .yes : .no
         case "by": return .maybe
-        case "unionpay": return .maybe
-        case "intl": return cc == "RU" || ["CU", "IR", "KP", "SY"].contains(cc) ? .no : .yes
-        case "amex", "jcb", "diners": return cc == "RU" || ["CU", "IR", "KP", "SY"].contains(cc) ? .no : .maybe
+        case "unionpay": return Self.asia.contains(cc) ? .yes : .maybe
+        case "intl": return Self.shut.contains(cc) ? .no : .yes
+        case "amex": return cc == "US" ? .yes : Self.amex.contains(cc) ? .maybe : .no
+        case "jcb": return cc == "JP" ? .yes : Self.jcb.contains(cc) ? .maybe : .no
+        case "diners": return ["US", "JP", "CN", "KR"].contains(cc) ? .yes : Self.diners.contains(cc) ? .maybe : .no
         default: return .no
         }
+    }
+    /// Карту не берут, но платить с неё можно по QR.
+    func code(_ cc: String) -> String? {
+        guard id == "ru", let banks = Self.qr[cc] else { return nil }
+        if banks.isEmpty { return tr("Можно по QR в приложении банка", "You can pay by QR in your bank’s app") }
+        let names = banks.map { Prefs.lang == "ru" || Prefs.lang == "be" || Prefs.lang == "uk" ? $0 : ["ВТБ": "VTB", "Сбер": "Sber", "МТС Банк": "MTS Bank"][$0] ?? $0 }.joined(separator: ", ")
+        return tr("Можно по QR, но не во всех местах: \(names)", "You can pay by QR, though not everywhere: \(names)")
     }
     /// Одна строка на странице города. Молчим, если карта там обычная.
     func hint(_ cc: String) -> String? {
         switch works(cc) {
         case .yes: nil
         case .maybe: tr("\(title): принимают не везде, возьмите запасную карту или наличные", "\(title): not accepted everywhere, bring a spare card or cash")
+        case .no where code(cc) != nil: "\(title): \(tr("картой не заплатить", "cards are not accepted")). \(code(cc)!)"
         case .no: tr("\(title): здесь не работает, нужны наличные или другая карта", "\(title): does not work here, bring cash or another card")
         }
     }
@@ -50,8 +70,8 @@ struct CardsView: View {
     private var lands: [(String, String)] {
         let card = PayCard.of(app.card), own = app.trips.map(\.place.cc) + card.lands + app.destinations.map(\.place.cc)
         let list = own.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        // Сначала где карта работает, потом где не везде
-        let sorted = [PayCard.Works.yes, .maybe, .no].flatMap { w in list.filter { card.works($0) == w } }
+        // Сначала где карта работает, потом где не везде, потом где выручит QR
+        let sorted = [PayCard.Works.yes, .maybe, .no].flatMap { w in list.filter { card.works($0) == w } }.enumerated().sorted { a, b in let x = card.works(a.element) == .no && card.code(a.element) == nil, y = card.works(b.element) == .no && card.code(b.element) == nil; return x == y ? a.offset < b.offset : !x }.map(\.element)
         return sorted.prefix(60).map { ($0, locale.localizedString(forRegionCode: $0) ?? $0) }
     }
     var body: some View {
@@ -62,7 +82,7 @@ struct CardsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Heading(tr("Где работает", "Where it works"))
                 Group2 { ForEach(lands, id: \.0) { cc, name in
-                    HStack { Text(name); Spacer(); mark(card.works(cc)) }.padding(.horizontal, 16).frame(minHeight: 50)
+                    HStack { VStack(alignment: .leading, spacing: 2) { Text(name); if let q = card.code(cc) { Text(q).font(.footnote).foregroundStyle(.secondary) } }; Spacer(); mark(card.works(cc)) }.padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 50)
                     if cc != lands.last?.0 { Rule() }
                 } }
                 Note(tr("Правила меняются. Перед поездкой уточните в своём банке.", "Rules change. Check with your bank before the trip."))

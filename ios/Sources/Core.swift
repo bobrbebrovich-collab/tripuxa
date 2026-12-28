@@ -90,6 +90,7 @@ final class Demo: @unchecked Sendable {
     /// Настоящие цены направления. Пишутся в ту же очередь, поэтому следующий запрос их уже видит.
     func setFares(_ route: String, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaFares")?.call(withArguments: [route, json]) } }
     /// Места города, скачанные сейчас: файл из ветки places или ответы Википедии.
+    func setRides(_ city: String, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaRides")?.call(withArguments: [city, json]) } }
     func setPlaces(_ id: String, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaPlaces")?.call(withArguments: [id, json]) } }
     func setWiki(_ p: Place, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaWiki")?.call(withArguments: [p.id, p.lat, p.lon, json]) } }
     func call(_ method: String, _ path: String, _ body: Data?) async throws -> (Int, Data) {
@@ -111,7 +112,7 @@ final class Demo: @unchecked Sendable {
 
 /// Название на двух языках кода и на языке приложения, если он другой.
 struct Txt: Codable, Hashable { let ru: String; let en: String; var my: String? = nil; var ml: String? = nil
-    var s: String { Prefs.lang == "ru" ? ru : Prefs.lang != "en" && ml == Prefs.lang ? my ?? en : tr(ru, en) }
+    var s: String { Prefs.lang == "ru" ? ru : Prefs.lang != "en" && ml == Prefs.lang ? my ?? en : trText(ru, en) }
 }
 struct Place: Codable, Hashable, Identifiable {
     let id: String; let name: Txt; let cc: String; let lat: Double; let lon: Double
@@ -130,11 +131,11 @@ struct WeatherList: Decodable { let days: [Weather] }
 struct Partner: Codable, Hashable { let name: String; let url: String }
 struct Airline: Codable, Hashable { let code: String; let name: String }
 struct Offer: Codable, Hashable, Identifiable {
-    let id: String; let price: Double; let currency: String; let airline: Airline; let from: String; let to: String; let departAt: String
+    let id: String; let price: Double?; let currency: String; let airline: Airline; let from: String; let to: String; let departAt: String
     let returnAt: String?; let arriveAt: String?; let returnArriveAt: String?; let transfers: Int; let returnTransfers: Int?; let minutes: Int?; let returnMinutes: Int?; let url: String?
 }
-struct FlightResult: Decodable { let configured: Bool; let offers: [Offer]; let links: [Partner]; let place: Place?; let demo: Bool?; let exact: Bool?; var near: [Offer]? = nil }
-struct FareDay: Decodable, Hashable { let date: String; let price: Double? }
+struct FlightResult: Decodable { let configured: Bool; let offers: [Offer]; let links: [Partner]; let place: Place?; let demo: Bool?; let exact: Bool?; var near: [Offer]? = nil; var back: [Offer]? = nil; var reach: Bool? = nil }
+struct FareDay: Decodable, Hashable { let date: String; let price: Double?; var trips: Int? = nil }
 struct FareDays: Decodable { let demo: Bool; let days: [FareDay] }
 enum Ride: String, CaseIterable, Hashable { case plane, train, bus
     var name: String { switch self { case .plane: tr("Самолёт", "Plane"); case .train: tr("Поезд", "Train"); case .bus: tr("Автобус", "Bus") } }
