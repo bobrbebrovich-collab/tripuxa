@@ -51,7 +51,9 @@ struct PayCard: Identifiable, Hashable {
     func code(_ cc: String) -> String? {
         guard id == "ru", let banks = Self.qr[cc] else { return nil }
         if banks.isEmpty { return tr("Можно по QR в приложении банка", "You can pay by QR in your bank’s app") }
+        // По Турции источники спорят: банки и АТОР пишут, что платить можно, Т—Ж и туристы, что платёж часто не проходит
         let names = banks.map { Prefs.lang == "ru" || Prefs.lang == "be" || Prefs.lang == "uk" ? $0 : ["ВТБ": "VTB", "Сбер": "Sber", "МТС Банк": "MTS Bank"][$0] ?? $0 }.joined(separator: ", ")
+        if cc == "TR" { return tr("QR часто не проходит: \(names)", "QR payments often fail: \(names)") }
         return tr("Можно по QR, но не во всех местах: \(names)", "You can pay by QR, though not everywhere: \(names)")
     }
     /// Одна строка на странице города. Молчим, если карта там обычная.

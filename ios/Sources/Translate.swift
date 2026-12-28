@@ -386,7 +386,7 @@ private struct TextTranslate: View {
         }
         .sheet(isPresented: $price) { ConvertSheet(main: app.currency) }
         .onDisappear { ear.stop(send: false) }
-        .tour("words") { text = "Где ближайшая аптека?"; out = "En yakın eczane nerede?" }
+        .tour("words") { text = "Где ближайшая аптека?" }
         .task(id: [text, mine, other]) {
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
             note = ""
