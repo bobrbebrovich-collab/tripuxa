@@ -17,6 +17,8 @@ struct HomeView: View {
             } }
             if let trip = app.nextTrip { Button { app.openTrip(trip.id) } label: { TripRow(trip: trip) }.buttonStyle(Press()) }
             RowButton(icon: "point.topleft.down.to.point.bottomright.curvepath", label: tr("Собрать поездку целиком", "Build a whole trip")) { app.open(.planner(nil)) }.background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            RowButton(icon: "translate", label: tr("Переводчик", "Translator"), sub: tr("Голос, текст, фото и цены", "Voice, text, photos and prices")) { app.open(.translate(nil)) }.background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            if !Net.shared.on { Label(tr("Нет интернета. Поездки, места, фразы и карта-стрелка работают.", "You are offline. Trips, places, phrases and the pointer still work."), systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary) }
             Heading(tr("Популярное", "Popular"))
             if app.failed { Retry { Task { await app.loadHome() } } }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 18) { ForEach(app.destinations.filter { $0.place.photo != nil }.prefix(12)) { d in

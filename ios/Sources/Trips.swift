@@ -46,6 +46,7 @@ struct TripView: View {
     @State private var change: Item?
     @State private var askDelete = false
     @State private var pickHome = false
+    @State private var offline = false
     private struct ItemEdit: Identifiable { let id = UUID(); let item: Item?; let day: Int?; var kind = "sight" }
     var body: some View {
         ZStack { if let trip { content(trip) } else if failed { Retry { Task { await load() } } } else { ProgressView().controlSize(.large) } }
@@ -62,6 +63,8 @@ struct TripView: View {
             .sheet(item: $item) { e in if let trip { ItemForm(trip: trip, item: e.item, day: e.day, start: e.kind) { reload() } } }
             .sheet(item: $change) { old in if let trip { ReplaceSheet(trip: trip, old: old) { reload() } } }
             .sheet(isPresented: $pickHome) { PlacePicker(title: tr("Откуда едете?", "Where from?")) { p in app.home = p; if let trip { app.open(.flightResults(trip.tickets(from: p))) } } }
+            .sheet(isPresented: $offline) { if let trip { OfflineSheet(trip: trip) } }
+            .tour("offline") { offline = true }
             .task { await load() }
             // Билет или жильё могли выбрать на другом экране
             .onChange(of: app.trips) { Task { await load() } }
@@ -84,7 +87,11 @@ struct TripView: View {
             if !loose.isEmpty { VStack(alignment: .leading, spacing: 10) { Heading(tr("Без дня", "No day")); rows(loose, trip) } }
             BigButton(title: tr("Добавить места и рестораны", "Add places and food"), soft: true) { app.open(.explore(trip.place, "sights")) }
             Costs(trip: trip, items: items)
-            if PHRASES[LANGUAGE[trip.place.cc] ?? ""] != nil { Group2 { RowButton(icon: "character.bubble", label: tr("Разговорник", "Phrasebook"), sub: tr("Главные фразы с произношением", "Key phrases with audio")) { app.open(.phrases(trip.place)) } } }
+            Group2 {
+                RowButton(icon: "translate", label: tr("Переводчик", "Translator"), sub: tr("Голос, текст, фото и цены", "Voice, text, photos and prices")) { app.open(.translate(trip.place)) }; Rule()
+                if PHRASES[LANGUAGE[trip.place.cc] ?? ""] != nil { RowButton(icon: "character.bubble", label: tr("Разговорник", "Phrasebook"), sub: tr("Главные фразы с произношением", "Key phrases with audio")) { app.open(.phrases(trip.place)) }; Rule() }
+                RowButton(icon: "wifi.slash", label: tr("Без интернета", "Offline"), sub: tr("Скачать поездку на телефон", "Save the trip on the phone")) { offline = true }
+            }
         }.refreshable { await load() }
     }
     private func tickets(_ trip: Trip, _ i: Item?) { if let from = app.home { app.open(.flightResults(trip.tickets(from: from, ride: i?.ride ?? ((from.iata ?? "").isEmpty || (trip.place.iata ?? "").isEmpty ? .train : .plane)))) } else { pickHome = true } }

@@ -50,7 +50,12 @@ enum Pictures {
         guard let url = url(name) else { return nil }
         let image: UIImage?
         if url.isFileURL { image = await Task.detached(priority: .userInitiated) { decode(url, size) }.value } else {
-            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+            let data: Data
+            if let own = await Task.detached(priority: .userInitiated, operation: { Vault.get(name) }).value { data = own } else {
+                guard let (fresh, r) = try? await URLSession.shared.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+                data = fresh
+                Task.detached(priority: .utility) { Vault.put(name, fresh) }
+            }
             image = await Task.detached(priority: .userInitiated) { CGImageSourceCreateWithData(data as CFData, nil).flatMap { decode($0, size) } }.value
         }
         if let image { cache.setObject(image, forKey: "\(name)@\(size)" as NSString, cost: Int(image.size.width * image.size.height * 4)) }

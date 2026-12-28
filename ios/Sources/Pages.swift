@@ -1,6 +1,5 @@
 import SwiftUI
 import MapKit
-import AVFoundation
 
 // MARK: - Сравнение цен
 
@@ -82,7 +81,6 @@ struct PoiPage<Extra: View, Foot: View>: View {
     @State private var wiki: (text: String, url: URL?, photo: String?)?
     @State private var shot: Shot?
     @State private var more: [UIImage] = []
-    @State private var translate = false
     @State private var show = false
     private var about: String? { wiki?.text ?? site?.about }
     var body: some View {
@@ -109,9 +107,9 @@ struct PoiPage<Extra: View, Foot: View>: View {
                     if let about {
                         VStack(alignment: .leading, spacing: 10) {
                             Heading(tr("О месте", "About"))
-                            Text(about).textSelection(.enabled)
-                            HStack(spacing: 20) { if wiki == nil { Button(tr("Перевести", "Translate")) { translate = true } }; if let u = wiki?.url { Button(tr("Читать в Википедии", "Read on Wikipedia")) { InApp.open(u) } } }.fontWeight(.medium)
-                        }.translator($translate, about)
+                            AutoText(text: about)
+                            if let u = wiki?.url { Button(tr("Читать в Википедии", "Read on Wikipedia")) { InApp.open(u) }.fontWeight(.medium) }
+                        }
                     }
                     if poi.isFood { food }
                     if let h = site?.hours ?? poi.hours.map({ [$0] }), !h.isEmpty { VStack(alignment: .leading, spacing: 10) { Heading(tr("Часы работы", "Opening hours")); Group2 { ForEach(h, id: \.self) { Row(label: $0); if $0 != h.last { Rule() } } } } }
@@ -196,20 +194,14 @@ let PHRASES: [String: [String]] = [
     "el-GR": ["Γεια σας", "Ευχαριστώ", "Πόσο κοστίζει;", "Μπορώ να πληρώσω με κάρτα;", "Ένα τραπέζι για δύο, παρακαλώ", "Τον λογαριασμό, παρακαλώ", "Έχω αλλεργία στους ξηρούς καρπούς", "Πού είναι η τουαλέτα;", "Πηγαίνετέ με εδώ, παρακαλώ", "Βοήθεια, χρειάζομαι γιατρό"],
     "en-GB": ["Hello", "Thank you", "How much is it?", "Can I pay by card?", "A table for two, please", "The bill, please", "I am allergic to nuts", "Where is the toilet?", "Please take me here", "Help, I need a doctor"],
 ]
-@MainActor private enum Voice {
-    static let speaker = AVSpeechSynthesizer()
-    static func has(_ lang: String) -> Bool { AVSpeechSynthesisVoice(language: lang) != nil }
-    static func say(_ text: String, _ lang: String) { let u = AVSpeechUtterance(string: text); u.voice = AVSpeechSynthesisVoice(language: lang); u.rate = 0.42; speaker.stopSpeaking(at: .immediate); try? AVAudioSession.sharedInstance().setCategory(.playback, options: .duckOthers); speaker.speak(u) }
-}
 struct PhrasesView: View {
+    @Environment(AppModel.self) private var app
     let place: Place
     @State private var big: String?
-    @State private var text = ""
-    @State private var translate = false
     var body: some View {
         let lang = LANGUAGE[place.cc] ?? "", list = PHRASES[lang] ?? []
         Page {
-            Group2 { TextField(tr("Напишите свою фразу", "Type your own phrase"), text: $text, axis: .vertical).lineLimit(1...4).padding(16); if !text.isEmpty { Rule(); RowButton(icon: "translate", label: tr("Перевести", "Translate"), chevron: false) { translate = true } } }.translator($translate, text)
+            Group2 { RowButton(icon: "translate", label: tr("Переводчик", "Translator"), sub: tr("Разговор голосом, текст и фото", "Voice, text and photos")) { app.open(.translate(place)) } }
             if list.isEmpty { Note(tr("Готовых фраз для этой страны пока нет.", "There are no ready phrases for this country yet.")) } else {
                 Group2 { ForEach(Array(list.enumerated()), id: \.offset) { n, p in
                     HStack(spacing: 0) {
