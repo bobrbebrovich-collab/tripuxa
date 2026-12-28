@@ -1,0 +1,5 @@
+home-light: работает
+words-light: работает
+2026-12-28 22:31:39.981 Df Tripuxa[6385:627b] (Foundation) Tripuxa: home первый экран через 2.3 с
+2026-12-28 22:33:16.146 Df Tripuxa[10443:8a96] (Foundation) Tripuxa: words первый экран через 2.3 с
+2026-12-28 22:33:31.709 Df Tripuxa[10443:8a96] (Foundation) Tripuxa: перевод En yakın eczane nerede?
