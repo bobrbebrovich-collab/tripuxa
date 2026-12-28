@@ -48,6 +48,7 @@ private struct PlaceBody: View {
         .safeAreaInset(edge: .bottom) { BigButton(title: tr("Собрать поездку", "Build a trip")) { app.open(.planner(p)) }.padding(.horizontal, 20).padding(.vertical, 10) }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { app.like(p, country: info.country.s) } label: { Image(systemName: liked ? "heart.fill" : "heart") }.accessibilityLabel(tr("В избранное", "Favourite")) } }
         .navigationBarTitleDisplayMode(.inline)
+        .task { await Live.fill(p) }
         .task { weather = API.live ? (try? await API.get("/places/\(API.escape(p.id))/weather", as: WeatherList.self))?.days ?? [] : await Live.weather(p) }
     }
 }
