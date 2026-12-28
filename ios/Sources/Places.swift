@@ -86,8 +86,9 @@ struct ExploreView: View {
                 }
                 .safeAreaInset(edge: .top) { ChipRow(options: POI_KINDS.map { (id: $0.id, label: tr($0.ru, $0.en)) }, on: { $0 == kind }) { kind = $0 }.padding(.horizontal, 20).padding(.vertical, 8).background(Color.page).frame(height: full ? 0 : nil).clipped() }
                 .toolbar(full ? .hidden : .visible, for: .navigationBar, .tabBar)
-                .onChange(of: map) { full = false }
+                .onChange(of: map) { if !map { full = false } }
                 .tour("map") { map = true }
+                .tour("full") { map = true; full = true }
             } else { PlaceChooser(place: $place) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.page)

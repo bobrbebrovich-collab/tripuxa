@@ -11,7 +11,7 @@ shot() { # экран тема угол
   local name="$1-$2${3:+-$3}" t=0
   xcrun simctl terminate "$ID" app.tripuxa 2>/dev/null
   SIMCTL_CHILD_TOUR="$1" SIMCTL_CHILD_THEME="$2" SIMCTL_CHILD_ANGLE="${3:-}" xcrun simctl launch "$ID" app.tripuxa >/dev/null
-  sleep "${WAIT:-18}"
+  sleep "${WAIT:-24}"
   xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/$name.jpg" 2>/dev/null
   xcrun simctl spawn "$ID" launchctl list > /tmp/apps.txt
   if grep -q app.tripuxa /tmp/apps.txt; then echo "$name: работает"; else echo "$name: УПАЛО"; FAIL=1; fi
@@ -22,8 +22,8 @@ if [ "${PART:-1}" = 1 ]; then
   shot frozen dark; shot frozen light 38; shot trip dark
 fi
 if [ "${PART:-2}" = 2 ]; then
-  for s in tickets ticket bus train way map talk photo words; do shot $s light; done
-  shot photo dark
+  for s in tickets ticket bus train way map full talk words; do shot $s light; done
+  WAIT=100 shot photo light; shot photo dark
 fi
 if [ "${PART:-3}" = 3 ]; then
   for s in flights saved picked planner sight offline transport phrases place item pay; do shot $s light; done

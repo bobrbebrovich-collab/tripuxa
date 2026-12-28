@@ -28,13 +28,13 @@ function demo(q: Ask) {
   const weekday = new Date(`${q.depart}T00:00:00Z`).getUTCDay(), busy = [1.12, 0.94, 0.9, 0.93, 1.08, 1.16, 1.02][weekday]!
   const way = plane ? far / 13 + 45 : q.ride === 'train' ? far / 1.45 + 20 : far / 1.12 + 30
   const usd = plane ? far * 0.042 + 38 : q.ride === 'train' ? far * 0.045 + 7 : far * 0.03 + 5
-  const who = plane ? (ru ? 'Авиакомпания' : 'Airline') : q.ride === 'train' ? (ru ? 'Поезд' : 'Train') : ru ? 'Автобус' : 'Bus'
+  const who = plane ? (ru ? 'Самолёт' : 'Plane') : q.ride === 'train' ? (ru ? 'Поезд' : 'Train') : ru ? 'Автобус' : 'Bus'
   const time = (d: string, i: number, n: number) => { const m = Math.round((330 + ((i + r() * 0.8) * 1050) / n) / 5) * 5; return `${d}T${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00` }
   const n = plane ? 8 : 5
   return Array.from({ length: n }, (_, i) => {
     const stops = plane && far > 1200 ? [0, 1, 0, 1, 0, 2, 1, 0][i]! : 0, m = Math.round((way * (1 + (plane ? 0 : r() * 0.25)) + stops * (95 + r() * 130)) / 5) * 5, back = Math.round((m + 10) / 5) * 5
     const departAt = time(q.depart, i, n), returnAt = q.ret && time(q.ret, (i + 3) % n, n), one = usd * busy * (stops ? 0.84 - stops * 0.03 : 1) * (0.9 + r() * 0.5)
-    return { id: `demo${i}`, price: cut(local(one * (q.ret ? 1.85 : 1)) * q.adults), currency: prefs.currency, airline: { code: '', name: plane ? `${who} ${(ru ? 'АБВ' : 'ABC')[i % 3]}` : `${who} ${100 + Math.floor(r() * 800)}` }, from: q.from, to: q.to, departAt, arriveAt: plus(departAt, m), returnAt, returnArriveAt: returnAt && plus(returnAt, back), transfers: stops, returnTransfers: q.ret ? stops : undefined, minutes: m, returnMinutes: q.ret ? back : undefined, url: '' }
+    return { id: `demo${i}`, price: cut(local(one * (q.ret ? 1.85 : 1)) * q.adults), currency: prefs.currency, airline: { code: '', name: plane ? who : `${who} ${100 + Math.floor(r() * 800)}` }, from: q.from, to: q.to, departAt, arriveAt: plus(departAt, m), returnAt, returnArriveAt: returnAt && plus(returnAt, back), transfers: stops, returnTransfers: q.ret ? stops : undefined, minutes: m, returnMinutes: q.ret ? back : undefined, url: '' }
   }).sort((x, y) => x.price - y.price)
 }
 // По земле примеры есть только там, где между странами вообще ездят

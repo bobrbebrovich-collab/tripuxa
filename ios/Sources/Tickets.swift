@@ -75,6 +75,8 @@ struct RidePicker: View {
     }
 }
 extension FlightQuery {
+    /// У самолёта код аэропорта, у поезда и автобуса название города.
+    func point(_ code: String, _ city: Place) -> String { ride == .plane && !code.isEmpty ? code : city.name.s }
     var title: String { "\(from.name.s) – \(to.name.s)" }
     func path(_ base: String, _ more: [String: String?] = [:]) -> String {
         API.query(base, ["from": from.iata, "to": to.iata, "a": from.id, "alat": "\(from.lat)", "alon": "\(from.lon)", "acc": from.cc, "b": to.id, "blat": "\(to.lat)", "blon": "\(to.lon)", "bcc": to.cc, "depart": depart, "ret": back, "adults": "\(people)", "currency": Prefs.currency, "ride": ride.rawValue].merging(more) { $1 })
@@ -116,12 +118,12 @@ struct FlightResultsView: View {
         .onChange(of: q.ride) { result = nil; days = [] }
         .task(id: q) { await load() }
         .sheet(item: $open) { FlightSheet(offer: $0, demo: result?.demo == true, query: q, links: links) }
-        .tour("ticket") { open = result?.offers.first }
+        .tour("ticket") { for _ in 0..<40 where open == nil { open = result?.offers.first; try? await Task.sleep(for: .milliseconds(500)) } }
     }
     private var links: [Partner] { q.ride == .plane ? result?.links ?? [] : q.ground }
     private func load() async {
         failed = false
-        let ask = q, from = max(Day.today, Day.add(q.depart, -3))
+        let ask = q, from = max(Day.today, Day.add(q.depart, -2))
         do { let r = try await ask.load(); if ask == q { withAnimation(.easeOut(duration: 0.2)) { result = r } } } catch { if ask == q, !Task.isCancelled { result = nil; failed = true } }
         let d = (try? await API.get(ask.path("/flights/calendar", ["start": from, "count": "14"]), as: FareDays.self))?.days ?? []
         if ask == q { days = d }
@@ -145,9 +147,9 @@ struct FlightResultsView: View {
             }
             if r.exact == false { Text(tr("Ближайшие даты", "Nearest dates")).font(.headline) }
         }
-        ForEach(all) { o in Button { open = o } label: { TicketView(offer: o, ride: q.ride, dates: r.exact == false) }.buttonStyle(Press(scale: 0.985)) }
+        ForEach(all) { o in Button { open = o } label: { TicketView(offer: o, query: q, dates: r.exact == false) }.buttonStyle(Press(scale: 0.985)) }
         if all.isEmpty { Blank(icon: q.ride.icon, title: q.ride == .plane ? tr("Билетов не нашлось", "No flights found") : tr("Здесь лучше самолётом", "Better to fly")) }
-        Partners(title: tr("Проверить цену", "Check the price"), links: links)
+        Partners(title: all.isEmpty ? tr("Поискать у партнёров", "Search with partners") : tr("Проверить цену", "Check the price"), links: links)
     }
 }
 private func stops(_ n: Int) -> String { n == 0 ? tr("прямой", "direct") : plural(n, "пересадка", "пересадки", "пересадок", "stop", "stops") }
@@ -155,7 +157,7 @@ private struct Leg: View {
     let from: String, to: String, depart: String, arrive: String?, minutes: Int?, transfers: Int
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 0) { Text(Day.time(depart)).font(.title3.weight(.semibold)); Text(from.isEmpty ? " " : from).font(.footnote).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 0) { Text(Day.time(depart)).font(.title3.weight(.semibold)); Text(from.isEmpty ? " " : from).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             VStack(spacing: 3) { Text(minutes.map(duration) ?? "").font(.caption); Capsule().fill(Color.fill).frame(height: 2); Text(from.isEmpty ? " " : stops(transfers)).font(.caption) }.foregroundStyle(.secondary).frame(maxWidth: .infinity)
             VStack(alignment: .trailing, spacing: 0) { Text(arrive.map(Day.time) ?? " ").font(.title3.weight(.semibold)); Text(to.isEmpty ? " " : to).font(.footnote).foregroundStyle(.secondary) }
         }.monospacedDigit().foregroundStyle(Color.primary)
@@ -163,14 +165,15 @@ private struct Leg: View {
 }
 private struct TicketView: View {
     let offer: Offer
-    var ride = Ride.plane
+    let query: FlightQuery
     var dates = false
     var body: some View {
+        let ride = query.ride, from = query.point(offer.from, query.from), to = query.point(offer.to, query.to)
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) { Text(money(offer.price, offer.currency)).font(.title3.bold()).monospacedDigit().foregroundStyle(Color.primary); Spacer(); Image(systemName: ride.icon).font(.footnote); Text(offer.airline.name).font(.footnote).lineLimit(1) }.foregroundStyle(.secondary)
             if dates { Text(Day.range(offer.departAt, offer.returnAt)).font(.subheadline.weight(.medium)).foregroundStyle(Color.primary) }
-            Leg(from: offer.from, to: offer.to, depart: offer.departAt, arrive: offer.arriveAt, minutes: offer.minutes, transfers: offer.transfers)
-            if let back = offer.returnAt { Leg(from: offer.to, to: offer.from, depart: back, arrive: offer.returnArriveAt, minutes: offer.returnMinutes, transfers: offer.returnTransfers ?? 0) }
+            Leg(from: from, to: to, depart: offer.departAt, arrive: offer.arriveAt, minutes: offer.minutes, transfers: offer.transfers)
+            if let back = offer.returnAt { Leg(from: to, to: from, depart: back, arrive: offer.returnArriveAt, minutes: offer.returnMinutes, transfers: offer.returnTransfers ?? 0) }
         }.padding(16).background(Color.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
@@ -183,9 +186,10 @@ private struct FlightSheet: View {
         SheetPage(title: query.title, tall: true) {
             HStack(alignment: .firstTextBaseline, spacing: 10) { Text(money(offer.price, offer.currency)).font(.system(size: 38, weight: .bold)).monospacedDigit(); if demo { DemoTag() }; Spacer(); Text(plural(query.people, "человек", "человека", "человек", "person", "people")).foregroundStyle(.secondary) }
             VStack(alignment: .leading, spacing: 18) {
+                let from = query.point(offer.from, query.from), to = query.point(offer.to, query.to)
                 Text(Day.long(offer.departAt)).font(.subheadline.weight(.medium))
-                Leg(from: offer.from, to: offer.to, depart: offer.departAt, arrive: offer.arriveAt, minutes: offer.minutes, transfers: offer.transfers)
-                if let back = offer.returnAt { Divider(); Text(Day.long(back)).font(.subheadline.weight(.medium)); Leg(from: offer.to, to: offer.from, depart: back, arrive: offer.returnArriveAt, minutes: offer.returnMinutes, transfers: offer.returnTransfers ?? 0) }
+                Leg(from: from, to: to, depart: offer.departAt, arrive: offer.arriveAt, minutes: offer.minutes, transfers: offer.transfers)
+                if let back = offer.returnAt { Divider(); Text(Day.long(back)).font(.subheadline.weight(.medium)); Leg(from: to, to: from, depart: back, arrive: offer.returnArriveAt, minutes: offer.returnMinutes, transfers: offer.returnTransfers ?? 0) }
             }.padding(16).background(Color.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             Group2 { Row(icon: query.ride.icon, label: offer.airline.name) }
             Partners(title: tr("Проверить цену", "Check the price"), links: links)

@@ -23,6 +23,7 @@ import SwiftUI
             }
             let stays = trip.stays(), name = env["TOUR"] ?? "", q = trip.tickets(from: app.home ?? to)
             func poi(_ kind: String, _ test: (Poi) -> Bool) async -> Poi? { (try? await Live.pois(to, kind))?.first(where: test) }
+            UserDefaults.standard.set(name == "full" ? "satellite" : "scheme", forKey: "mapLook")
             switch name {
             case "place": app.homePath = [.place(to.id)]
             case "flights": app.homePath = [.flights(to, .plane)]
@@ -32,7 +33,7 @@ import SwiftUI
             case "train": app.homePath = [.flightResults(trip.tickets(from: app.home ?? to, ride: .train))]
             case "stays": app.homePath = [.stayResults(stays)]
             case "hotel": if let s = try? await stays.load("RUB").stays.first(where: { $0.website != nil }) { app.homePath = [.stay(s, stays)] }
-            case "food", "map": app.homePath = [.explore(to, "food")]
+            case "food", "map", "full": app.homePath = [.explore(to, "food")]
             case "picked": for p in (try? await Live.pois(to, "food"))?.prefix(3) ?? [] where !app.saved.contains(where: { $0.id == p.id }) { app.toggle(p, to) }; app.homePath = [.explore(to, "food")]
             case "sights": app.homePath = [.explore(to, "sights")]
             case "dish", "review": if let p = await poi("food", { $0.website != nil && $0.dishKey != "table" }) { app.homePath = [.poi(p, to)] }
@@ -51,7 +52,7 @@ import SwiftUI
             default: break
             }
             // Нижняя часть длинных экранов
-            if let far = ["trip2": 900.0, "trip3": 2600, "review": 1500, "train": 0][name] { try? await Task.sleep(for: .seconds(7)); scroll(far) }
+            if let far = ["trip2": 900.0, "trip3": 2600, "review": 1500][name] { try? await Task.sleep(for: .seconds(7)); scroll(far) }
         }
     }
     private static func scroll(_ y: Double) {
