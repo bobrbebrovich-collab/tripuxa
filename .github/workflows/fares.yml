@@ -18,10 +18,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       - run: npm ci
+      # Направления, до которых очередь не дошла, остаются с прошлого раза, но не дольше трёх дней
+      - name: Прошлые цены
+        run: |
+          git fetch -q --depth 1 origin prices || exit 0
+          mkdir -p /tmp/fares; git archive FETCH_HEAD | tar -x -C /tmp/fares
+          node -e 'const fs=require("fs"),d="/tmp/fares/";for(const f of fs.readdirSync(d))if(Date.now()-new Date(JSON.parse(fs.readFileSync(d+f)).at)>3*864e5)fs.unlinkSync(d+f)'
       - run: node scripts/fares.ts /tmp/fares
       - name: Опубликовать
         run: |
-          [ -d /tmp/fares ] || exit 0
+          [ -n "$TRAVELPAYOUTS_TOKEN" ] && [ -d /tmp/fares ] || exit 0
           cd /tmp/fares
           git init -q -b prices
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

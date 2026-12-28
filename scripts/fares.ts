@@ -28,9 +28,11 @@ async function get(path: string, params: Record<string, string>): Promise<any> {
 const names: Record<string, { ru: string; en: string }> = {}
 for (const a of (await get('/data/ru/airlines.json', {})) ?? []) names[a.code] = { ru: a.name || a.name_translations?.en || a.code, en: a.name_translations?.en || a.name || a.code }
 mkdirSync(out, { recursive: true })
-let files = 0, total = 0, failed = 0
-for (const from of FROM) for (const to of TO) {
-  if (from === to) continue
+let files = 0, total = 0, failed = 0, done = 0
+// Сколько успели за отведённое время, то и публикуем: остальные направления остаются с прошлого раза
+const started = Date.now(), limit = Number(process.env.FARES_MINUTES ?? 60) * 60_000
+const pairs = FROM.flatMap((from) => TO.filter((to) => to !== from).map((to) => [from, to] as const)), queue = [...pairs]
+async function route(from: string, to: string) {
   const best = new Map<string, Ticket>()
   for (const month of months) for (const oneWay of ['true', 'false']) {
     const r = await get('/aviasales/v3/prices_for_dates', { origin: from, destination: to, departure_at: month, one_way: oneWay, currency: 'rub', sorting: 'price', direct: 'false', limit: '1000', page: '1' })
@@ -39,7 +41,7 @@ for (const from of FROM) for (const to of TO) {
     const seen = new Map<string, number>()
     for (const t of r.data as Ticket[]) { const k = `${t.departure_at.slice(0, 10)}${t.return_at?.slice(0, 10) ?? ''}`, n = seen.get(k) ?? 0; if (n < 3) { seen.set(k, n + 1); best.set(`${k}${n}`, t) } }
   }
-  if (!best.size) continue
+  if (!best.size) return
   const fares = [...best.values()].map((t) => ({
     p: t.price, c: t.airline, n: names[t.airline] ?? { ru: t.airline, en: t.airline }, f: t.origin_airport || t.origin, t: t.destination_airport || t.destination, d: t.departure_at, a: arrival(t.origin, t.destination, t.departure_at, t.duration_to || (t.return_at ? undefined : t.duration)),
     r: t.return_at || undefined, ra: t.return_at ? arrival(t.destination, t.origin, t.return_at, t.duration_back) : undefined, s: t.transfers ?? 0, rs: t.return_transfers, m: t.duration_to || (t.return_at ? undefined : t.duration), rm: t.duration_back || undefined, u: aviasalesOffer(t.link, 'ru'),
@@ -47,5 +49,11 @@ for (const from of FROM) for (const to of TO) {
   writeFileSync(`${out}/${from}-${to}.json`, JSON.stringify({ at: new Date().toISOString(), currency: 'RUB', fares }))
   files++; total += fares.length
 }
-console.log(`Направлений ${files}, билетов ${total}, без ответа ${failed}. Пример: ${codeName(FROM[0]!).ru}`)
+await Promise.all(Array.from({ length: Number(process.env.FARES_PARALLEL ?? 4) }, async () => {
+  for (let p = queue.shift(); p && Date.now() - started < limit; p = queue.shift()) {
+    await route(...p)
+    if (++done % 25 === 0) console.log(`${done} из ${pairs.length}, направлений с ценами ${files}, без ответа ${failed}`)
+  }
+}))
+console.log(`Проверено ${done} из ${pairs.length}. Направлений ${files}, билетов ${total}, без ответа ${failed}. Пример: ${codeName(FROM[0]!).ru}`)
 if (!files) throw new Error('Aviasales не отдал ни одной цены')
