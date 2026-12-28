@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 KIND="${1:-phone}"
 if [ "$KIND" = phone ]; then SDK=iphoneos; TARGET=arm64-apple-ios17.0; EXTRA=(); APP=out/phone/Payload/Tripuxa.app
-else SDK=iphonesimulator; TARGET=arm64-apple-ios17.0-simulator; EXTRA=(-D DEBUG_TOUR); APP=out/sim/Tripuxa.app; fi
+else SDK=iphonesimulator; TARGET=$(uname -m)-apple-ios17.0-simulator; EXTRA=(-D DEBUG_TOUR); APP=out/sim/Tripuxa.app; fi
 rm -rf "$APP"; mkdir -p "$APP/img" "$APP/obj" "$APP/photos"
 xcrun --sdk $SDK swiftc -swift-version 5 -parse-as-library -O -whole-module-optimization -module-name Tripuxa -target $TARGET -sdk "$(xcrun --sdk $SDK --show-sdk-path)" ${EXTRA[@]+"${EXTRA[@]}"} Sources/*.swift -o "$APP/Tripuxa"
 cp Resources/Info.plist Resources/core.js Resources/globe.png "$APP/"
