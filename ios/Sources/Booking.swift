@@ -5,14 +5,17 @@ import MessageUI
 
 /// Карта человека. От неё зависят предупреждения и сервисы, которые примут оплату.
 struct PayCard: Identifiable, Hashable {
-    let id: String, name: String
+    let id: String, brand: String
     /// Страны, где карту точно ждут. Пусто: карта международная.
     var home: Set<String> = []
     var title: String { id == "ru" ? tr("Мир и карты банков России", "Mir and Russian bank cards") : id == "by" ? tr("Белкарт и карты банков Беларуси", "Belkart and Belarusian bank cards") : name }
+    var name: String { id == "ru" ? tr("Мир", "Mir") : id == "by" ? tr("Белкарт", "Belkart") : id == "kg" ? tr("Элкарт", "Elcart") : brand }
+    /// Страны, которые стоит показать, даже если туда ещё не собирались.
+    var lands: [String] { home.sorted() + (id == "ru" ? Self.mir.sorted() : []) }
     static let all = [
-        PayCard(id: "intl", name: "Visa, Mastercard"), PayCard(id: "amex", name: "American Express"), PayCard(id: "unionpay", name: "UnionPay"), PayCard(id: "jcb", name: "JCB"), PayCard(id: "diners", name: "Diners Club, Discover"),
-        PayCard(id: "ru", name: "Мир", home: ["RU", "BY"]), PayCard(id: "by", name: "Белкарт", home: ["BY"]), PayCard(id: "uz", name: "Humo, Uzcard", home: ["UZ"]), PayCard(id: "kg", name: "Элкарт", home: ["KG"]), PayCard(id: "am", name: "ArCa", home: ["AM"]),
-        PayCard(id: "in", name: "RuPay", home: ["IN", "AE", "SG", "NP", "BT", "MU", "MV"]), PayCard(id: "tr", name: "Troy", home: ["TR"]), PayCard(id: "sa", name: "mada", home: ["SA"]), PayCard(id: "ca", name: "Interac", home: ["CA"]), PayCard(id: "br", name: "Elo", home: ["BR"]), PayCard(id: "vn", name: "NAPAS", home: ["VN"]), PayCard(id: "th", name: "Thai QR, PromptPay", home: ["TH"]), PayCard(id: "pk", name: "PayPak", home: ["PK"]), PayCard(id: "ng", name: "Verve", home: ["NG"]),
+        PayCard(id: "intl", brand: "Visa, Mastercard"), PayCard(id: "amex", brand: "American Express"), PayCard(id: "unionpay", brand: "UnionPay"), PayCard(id: "jcb", brand: "JCB"), PayCard(id: "diners", brand: "Diners Club, Discover"),
+        PayCard(id: "ru", brand: "Мир", home: ["RU", "BY"]), PayCard(id: "by", brand: "Белкарт", home: ["BY"]), PayCard(id: "uz", brand: "Humo, Uzcard", home: ["UZ"]), PayCard(id: "kg", brand: "Элкарт", home: ["KG"]), PayCard(id: "am", brand: "ArCa", home: ["AM"]),
+        PayCard(id: "in", brand: "RuPay", home: ["IN", "AE", "SG", "NP", "BT", "MU", "MV"]), PayCard(id: "tr", brand: "Troy", home: ["TR"]), PayCard(id: "sa", brand: "mada", home: ["SA"]), PayCard(id: "ca", brand: "Interac", home: ["CA"]), PayCard(id: "br", brand: "Elo", home: ["BR"]), PayCard(id: "vn", brand: "NAPAS", home: ["VN"]), PayCard(id: "th", brand: "Thai QR, PromptPay", home: ["TH"]), PayCard(id: "pk", brand: "PayPak", home: ["PK"]), PayCard(id: "ng", brand: "Verve", home: ["NG"]),
     ]
     static func of(_ id: String) -> PayCard { all.first { $0.id == id } ?? all[0] }
     /// Карта, которую чаще всего выпускают в стране телефона.
@@ -45,8 +48,11 @@ struct PayCard: Identifiable, Hashable {
 struct CardsView: View {
     @Environment(AppModel.self) private var app
     private var lands: [(String, String)] {
-        let own = app.trips.map(\.place.cc) + app.destinations.map(\.place.cc)
-        return own.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.prefix(40).map { ($0, locale.localizedString(forRegionCode: $0) ?? $0) }
+        let card = PayCard.of(app.card), own = app.trips.map(\.place.cc) + card.lands + app.destinations.map(\.place.cc)
+        let list = own.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        // Сначала где карта работает, потом где не везде
+        let sorted = [PayCard.Works.yes, .maybe, .no].flatMap { w in list.filter { card.works($0) == w } }
+        return sorted.prefix(60).map { ($0, locale.localizedString(forRegionCode: $0) ?? $0) }
     }
     var body: some View {
         @Bindable var app = app
