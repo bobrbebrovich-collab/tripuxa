@@ -204,7 +204,9 @@ struct Saved: Codable, Hashable, Identifiable { let poi: Poi; let place: Place; 
         var item = item
         // Цена считалась в валюте приложения, у поездки она может быть своя
         if let cost = item["cost"] as? Double, now.currency != currency { item["cost"] = convert(self, cost, currency, now.currency).map { $0.rounded() }.orNull }
-        if let old = now.items?.first(where: { $0.kind == kind }) {
+        // Билеты туда и обратно живут рядом и не вытесняют друг друга
+        let back = (item["ref"] as? String)?.hasSuffix(":back") == true
+        if let old = now.items?.first(where: { $0.kind == kind && ($0.ref?.hasSuffix(":back") == true) == back }) {
             var body = item
             if body["cost"] == nil { body["cost"] = NSNull() }
             body["booked"] = false

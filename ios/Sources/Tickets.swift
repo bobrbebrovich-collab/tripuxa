@@ -117,10 +117,10 @@ extension FlightQuery {
         }
         return out
     }
-    var reversed: FlightQuery { FlightQuery(from: to, to: from, depart: back ?? depart, back: nil, people: people, ride: ride, trip: trip) }
+    var reversed: FlightQuery { FlightQuery(from: to, to: from, depart: back ?? depart, back: nil, people: people, ride: ride, trip: trip, after: back.map { Day.between(depart, $0) }) }
     func item(_ o: Offer?, links: [Partner]) -> JSON {
         let url = (o?.url).flatMap { $0.hasPrefix("http") ? $0 : nil } ?? links.first?.url ?? ""
-        return ["kind": "flight", "title": title, "cost": (o?.price).orNull, "note": [Day.range(o?.departAt ?? depart, o?.returnAt ?? back), o?.airline.name ?? ride.name].joined(separator: ", "), "url": url, "time": o.map { Day.time($0.departAt) }.orNull, "day": 0, "ref": "ride:" + ride.rawValue]
+        return ["kind": "flight", "title": title, "cost": (o?.price).orNull, "note": [Day.range(o?.departAt ?? depart, o?.returnAt ?? back), o?.airline.name ?? ride.name].joined(separator: ", "), "url": url, "time": o.map { Day.time($0.departAt) }.orNull, "day": after ?? 0, "ref": "ride:" + ride.rawValue + (after == nil ? "" : ":back")]
     }
 }
 /// Билеты на выбранные даты: цены уже найдены, соседние дни видны сверху.

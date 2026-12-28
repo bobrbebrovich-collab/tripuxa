@@ -142,7 +142,8 @@ enum Ride: String, CaseIterable, Hashable { case plane, train, bus
     var icon: String { switch self { case .plane: "airplane"; case .train: "tram.fill"; case .bus: "bus.fill" } }
 }
 /// trip: из какой поездки открыли поиск. Выбранное вернётся в неё.
-struct FlightQuery: Hashable { let from: Place; let to: Place; let depart: String; let back: String?; let people: Int; var ride = Ride.plane; var trip: String? = nil }
+struct FlightQuery: Hashable { let from: Place; let to: Place; let depart: String; let back: String?; let people: Int; var ride = Ride.plane; var trip: String? = nil; /// Обратная дорога: через сколько дней после выезда.
+    var after: Int? = nil }
 struct Cheap: Decodable, Identifiable { let to: String; let name: Txt; let price: Double; let departAt: String; let returnAt: String?; var id: String { to } }
 struct CheapList: Decodable { let directions: [Cheap] }
 

@@ -27,7 +27,7 @@ extension Item {
     var spot: Spot? { lat.flatMap { a in lon.map { Spot(name: title, lat: a, lon: $0) } } }
     /// Цена из примера: её нельзя показывать без пометки.
     var demo: Bool { url?.hasSuffix("#demo") == true }
-    var ride: Ride? { ref.flatMap { Ride(rawValue: $0.replacingOccurrences(of: "ride:", with: "")) } }
+    var ride: Ride? { ref.flatMap { Ride(rawValue: $0.replacingOccurrences(of: "ride:", with: "").replacingOccurrences(of: ":back", with: "")) } }
     /// Место из базы по ссылке в пункте. Свой пункт открывается как обычная точка.
     @MainActor func poi(_ place: Place) async -> Poi? {
         for k in kind == "food" ? ["food", "cafe", "bar"] : kind == "stay" ? ["hotels"] : ["sights", "nature", "shopping"] { if let ref, let hit = (try? await API.get(API.query("/pois", ["place": place.id, "kind": k]), as: PoiList.self))?.items.first(where: { $0.id == ref }) { return hit } }
