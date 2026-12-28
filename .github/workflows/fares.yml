@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 90
     env:
       TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
-      TRAVELPAYOUTS_MARKER: ${{ vars.TRAVELPAYOUTS_MARKER }}
+      TRAVELPAYOUTS_MARKER: ${{ vars.TRAVELPAYOUTS_MARKER || '831882' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

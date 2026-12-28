@@ -18,7 +18,7 @@ for (const slug of files) {
   must(plan.estimate.total > 0, `оценка ${slug}`)
 }
 const ask = '/flights?from=MOW&to=IST&a=524901&b=istanbul&depart=2027-02-01&ret=2027-02-06&adults=2'
-const f = await call('GET', ask); must(f.demo && f.offers.length === 8 && f.offers.every((o: any) => o.price > 0 && o.arriveAt > o.departAt && o.url), 'примеры билетов должны быть помечены'); must(f.links[0].url === 'https://www.aviasales.ru/search/MOW0102IST06022', `ссылка на билеты: ${f.links[0].url}`)
+const f = await call('GET', ask); must(f.demo && f.offers.length === 8 && f.offers.every((o: any) => o.price > 0 && o.arriveAt > o.departAt && o.url), 'примеры билетов должны быть помечены'); must(f.links[0].url === 'https://www.aviasales.ru/search/MOW0102IST06022?marker=831882', `ссылка на билеты: ${f.links[0].url}`)
 must((await call('GET', ask)).offers[0].price === f.offers[0].price, 'цена прыгает')
 const cal = await call('GET', ask.replace('?', '/calendar?') + '&start=2027-01-29&count=7'); must(cal.days.length === 7 && cal.days[3].price === f.offers[0].price, 'календарь цен')
 const ground = async (a: string, b: string, ride: string) => (await call('GET', `/flights?from=&to=&a=${a}&b=${b}&depart=2027-02-01&adults=1&ride=${ride}`)).offers.length
@@ -32,6 +32,7 @@ for (const [place, card] of [['istanbul', 'ru'], ['istanbul', 'by'], ['kazan', '
 must((await home('istanbul', 'intl'))[0]!.url.includes('selected_currency=RUB'), 'валюта у партнёра')
 const air = '/flights?from=BER&to=IST&a=x&b=istanbul&alat=52&alon=13&acc=DE&depart=2027-02-01&ret=2027-02-06&adults=2&ride=plane&card='
 must((await names(air + 'intl')).some((l) => l.url.endsWith('/ber/ist/270201/270206/?adultsv2=2&currency=RUB')) && !(await names(air + 'ru')).some((l) => l.partner === 'skyscanner'), 'билеты под карту')
+must((await names(air + 'ru')).find((l) => l.partner === 'aviasales')!.url.includes('marker=831882'), 'комиссия за билеты')
 must(!(await names(air.replace('acc=DE', 'acc=RU') + 'intl')).some((l) => l.partner === 'skyscanner'), 'Skyscanner не показывает рейсы из России')
 box.tripuxaFares('MOW-IST', JSON.stringify({ at: '2027-01-01T00:00:00Z', currency: 'RUB', fares: [fare('2027-02-01', '2027-02-06', 20000), fare('2027-02-03', '2027-02-08', 15000), fare('2027-02-01', undefined, 9000)] }))
 const live = await call('GET', ask); must(!live.demo && live.exact && live.offers.length === 1 && live.offers[0].price === 40000, 'настоящие цены'); must((await call('GET', ask.replace('02-01', '02-02'))).exact === false, 'ближайшие даты')

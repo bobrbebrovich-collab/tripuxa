@@ -3,7 +3,7 @@
  * Пока их нет, показываются примеры с признаком demo: экран обязан подписать их «Демо».
  */
 import { FX, dests, placeOf } from '../../client/preview/transport.ts'
-import { flightLinks } from '../../server/providers/links.ts'
+import { flightLinks, withMarker } from '../../server/providers/links.ts'
 import { prefs } from './prefs.ts'
 import { flightShops, type Card } from './shops.ts'
 
@@ -43,7 +43,7 @@ const LAND = { train: [['RU', 'BY', 'KZ', 'UZ', 'KG'], ['FR', 'DE', 'IT', 'CH', 
 const drives = (q: Ask) => q.ride === 'plane' ? !!q.from && !!q.to : km(q.a, q.b) < (q.ride === 'train' ? 4200 : 2400) && km(q.a, q.b) > 15 && (q.a.cc === q.b.cc || LAND[q.ride].some((g) => g.includes(q.a.cc) && g.includes(q.b.cc)))
 
 // Ссылка из ленты открывает билет на одного. На нескольких ведём в тот же поиск с нужным числом мест
-const seats = (u: string, n: number) => n < 2 ? u : u.replace(/(\/search\/[A-Z]{3}\d{4}[A-Z]{3}(?:\d{4})?)1(?:\?.*)?$/, `$1${n}`)
+const seats = (u: string, n: number) => withMarker(n < 2 ? u : u.replace(/(\/search\/[A-Z]{3}\d{4}[A-Z]{3}(?:\d{4})?)1(?:\?.*)?$/, `$1${n}`))
 const real = (q: Ask) => {
   const feed = q.ride === 'plane' ? feeds.get(`${q.from}-${q.to}`) : undefined
   if (!feed) return null

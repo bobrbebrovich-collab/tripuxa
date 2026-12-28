@@ -5,7 +5,7 @@ export type FlightQuery = { from: string; to: string; depart: string; ret?: stri
 export type StayQuery = { checkin: string; checkout: string; adults: number; children: number[]; rooms: number }
 
 const ddmm = (d: string) => d.slice(8, 10) + d.slice(5, 7)
-const withMarker = (url: string) => (config.travelpayoutsMarker ? `${url}${url.includes('?') ? '&' : '?'}marker=${encodeURIComponent(config.travelpayoutsMarker)}` : url)
+export const withMarker = (url: string) => (config.travelpayoutsMarker && !/[?&]marker=/.test(url) ? `${url}${url.includes('?') ? '&' : '?'}marker=${encodeURIComponent(config.travelpayoutsMarker)}` : url)
 const query = (params: Record<string, string | number | undefined>) =>
   Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
 
