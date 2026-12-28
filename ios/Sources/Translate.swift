@@ -62,6 +62,10 @@ enum WebTranslator {
     func callAsFunction(_ texts: [String], from: String?, to: String) async throws -> [String] {
         if texts.isEmpty || from == to { return texts }
         #if DEBUG_TOUR
+        // Экран «words» проверяет настоящий перевод через интернет, без заготовок
+        if ProcessInfo.processInfo.environment["TOUR"] == "words", let from {
+            do { let r = try await WebTranslator.run(texts, from: from, to: to); web = true; NSLog("Tripuxa: перевод %@", r.joined(separator: " ")); return r } catch { NSLog("Tripuxa: перевод не вышел %@", "\(error)"); throw error }
+        }
         // В симуляторе системного перевода нет, для снимка экрана хватает готовых пар
         let known = ["Akşam Menüsü": "Вечернее меню", "Mercimek çorbası": "Чечевичный суп", "Adana kebap": "Адана-кебаб", "Izgara levrek": "Сибас на гриле", "Çoban salatası": "Пастуший салат", "Künefe": "Кюнефе", "Türk kahvesi": "Кофе по-турецки", "Tüm fiyatlara KDV dahildir, servis ücreti ayrıca hesaba eklenir.": "НДС включён в цены, плата за обслуживание добавляется отдельно."]
         return texts.map { known[$0] ?? $0 }
