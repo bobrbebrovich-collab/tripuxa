@@ -10,7 +10,7 @@ FAIL=0
 shot() { # экран тема угол
   local name="$1-$2${3:+-$3}" t=0
   xcrun simctl terminate "$ID" app.tripuxa 2>/dev/null
-  SIMCTL_CHILD_TOUR="$1" SIMCTL_CHILD_THEME="$2" SIMCTL_CHILD_ANGLE="${3:-}" xcrun simctl launch "$ID" app.tripuxa >/dev/null
+  SIMCTL_CHILD_TOUR="${1%%@*}" SIMCTL_CHILD_LANGUAGE_CODE="$(case "$1" in *@*) echo "${1#*@}";; *) echo ru;; esac)" SIMCTL_CHILD_THEME="$2" SIMCTL_CHILD_ANGLE="${3:-}" xcrun simctl launch "$ID" app.tripuxa >/dev/null
   sleep "${WAIT:-24}"
   xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/$name.jpg" 2>/dev/null
   # Пустой экран запуска весит около 60 КБ: ждём ещё и пишем об этом, чтобы отличить медленный запуск от зависания
