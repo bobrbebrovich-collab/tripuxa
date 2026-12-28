@@ -5,18 +5,18 @@ on:
     paths: ['ios/**', 'client/public/**', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:
-      only: {description: 'Снять только эти экраны, через пробел', default: ''}
+      only: {description: 'Снять только эти экраны, через пробел. phone: собрать только файл', default: ''}
 permissions:
   contents: write
-concurrency: {group: "ios-${{ github.ref }}", cancel-in-progress: true}
+concurrency: {group: "ios-${{ github.ref }}-${{ inputs.only }}", cancel-in-progress: true}
 jobs:
   # Файл для телефона отдаётся сразу, снимки экранов идут рядом
   # Mac на GitHub бывает занят, поэтому просим сразу два вида машин
   phone:
-    if: ${{ !inputs.only }}
+    if: ${{ !inputs.only || inputs.only == 'phone' }}
     strategy:
       fail-fast: false
-      matrix: {mac: [macos-15, macos-15-intel]}
+      matrix: {mac: [macos-15, macos-15-intel, macos-26]}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 20
     steps:
@@ -39,6 +39,7 @@ jobs:
           git add -A; git commit -qm 'Сборка iPhone [skip ci]'
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" result:ios-build
   shots:
+    if: ${{ inputs.only != 'phone' }}
     runs-on: macos-15-intel
     timeout-minutes: 40
     strategy:
