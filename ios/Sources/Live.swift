@@ -58,6 +58,14 @@ enum Live {
         d.set(Date.now, forKey: "ratesAt")
         return fresh
     }
+    /// Цены Aviasales по направлению. Файлы обновляет GitHub два раза в день; нет файла, значит, остаются примеры.
+    @MainActor static func fares(_ q: FlightQuery) async {
+        guard !API.live, q.ride == .plane, let a = q.from.iata, let b = q.to.iata, !a.isEmpty, !b.isEmpty, priced["\(a)-\(b)"].map({ Date.now.timeIntervalSince($0) > 3600 }) ?? true else { return }
+        priced["\(a)-\(b)"] = .now
+        guard let j = try? await json("https://raw.githubusercontent.com/bobrbebrovich-collab/tripuxa/prices/\(a)-\(b).json"), let d = try? JSONSerialization.data(withJSONObject: j), let text = String(data: d, encoding: .utf8) else { return }
+        Demo.shared.setFares("\(a)-\(b)", text)
+    }
+    @MainActor private static var priced: [String: Date] = [:]
     /// Прогноз норвежской метеослужбы, сутки по местному солнечному времени.
     static func weather(_ p: Place) async -> [Weather] {
         guard let j = try? await json(String(format: "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.3f&lon=%.3f", p.lat, p.lon)) as? JSON, let list = (j["properties"] as? JSON)?["timeseries"] as? [JSON] else { return [] }
@@ -248,6 +256,8 @@ struct WayView: View {
     @State private var legs: [MKRoute] = []
     @State private var busy = true
     @State private var steps = false
+    @State private var full = false
+    @AppStorage("mapLook") private var look = MapLook.scheme
     @State private var camera = MapCameraPosition.automatic
     private var minutes: Int { Int((legs.reduce(0) { $0 + $1.expectedTravelTime } / 60).rounded(.up)) }
     private var km: Double { legs.reduce(0) { $0 + $1.distance } / 1000 }
@@ -259,7 +269,9 @@ struct WayView: View {
             ForEach(legs, id: \.self) { MapPolyline($0.polyline).stroke(Color(hex: "#0a84ff"), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)) }
             UserAnnotation()
         }
-        .mapStyle(.standard(elevation: .realistic)).mapControls { MapUserLocationButton(); MapCompass(); MapScaleView() }
+        .mapStyle(look.style()).mapControls { MapUserLocationButton(); MapCompass(); MapScaleView() }
+        .overlay(alignment: .topLeading) { MapTools(look: $look, full: $full) }
+        .toolbar(full ? .hidden : .visible, for: .navigationBar, .tabBar)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 12) {
                 if !busy && legs.isEmpty, let last = spots.last { Pointer(to: last) } else { HStack(alignment: .firstTextBaseline) {
@@ -267,9 +279,8 @@ struct WayView: View {
                     Spacer()
                     if !legs.isEmpty { Button(tr("По шагам", "Steps")) { steps = true }.fontWeight(.medium) }
                 } }
-                if !busy && legs.isEmpty { Note(tr("Дорога по улицам появится, когда будет интернет.", "Street directions will appear once you are online.")) }
-                Picker("", selection: $car) { Text(tr("Пешком", "Walk")).tag(false); Text(tr("На машине", "Drive")).tag(true) }.pickerStyle(.segmented)
-                if spots.count <= 2 { Toggle(tr("От меня", "From my location"), isOn: $fromMe) }
+                if !full { Picker("", selection: $car) { Text(tr("Пешком", "Walk")).tag(false); Text(tr("На машине", "Drive")).tag(true) }.pickerStyle(.segmented)
+                if spots.count <= 2 { Toggle(tr("От меня", "From my location"), isOn: $fromMe) } }
             }.padding(16).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).padding(.horizontal, 12).padding(.bottom, 8)
         }
         .screen(title)

@@ -9,9 +9,9 @@ enum Tab: Hashable { case home, trips, wallet, profile }
 
 /// Экраны, которые открываются поверх вкладки.
 enum Route: Hashable {
-    case place(String), flights(Place?), flightResults(FlightQuery), stays(Place?), stayResults(StayQuery)
-    case explore(Place?, String), transport(Place?, String?), planner(Place?), trip(String), favorites, about
-    case poi(Poi, Place), stay(Stay, StayQuery), way(String, [Spot]), phrases(Place), translate(Place?)
+    case place(String), flights(Place?, Ride), flightResults(FlightQuery), stays(Place?), stayResults(StayQuery)
+    case explore(Place?, String), transport(Place?, String?), planner(Place?), trip(String), about
+    case poi(Poi, Place), stay(Stay, StayQuery), way(String, [Spot]), phrases(Place), translate(Place?), saved, bookings, myReviews
 }
 
 struct Root: View {
@@ -43,7 +43,7 @@ struct Stack<Content: View>: View {
             content.navigationDestination(for: Route.self) { route in
                 switch route {
                 case .place(let id): PlaceView(id: id)
-                case .flights(let to): FlightsView(to: to)
+                case .flights(let to, let ride): FlightsView(to: to, ride: ride)
                 case .flightResults(let q): FlightResultsView(query: q)
                 case .stays(let place): StaysView(place: place)
                 case .stayResults(let q): StayResultsView(query: q)
@@ -51,8 +51,10 @@ struct Stack<Content: View>: View {
                 case .transport(let place, let trip): TransportView(place: place, trip: trip)
                 case .planner(let place): PlannerView(place: place)
                 case .trip(let id): TripView(id: id)
-                case .favorites: FavoritesView()
                 case .about: AboutView()
+                case .saved: SavedView()
+                case .bookings: BookingsView()
+                case .myReviews: ReviewsView()
                 case .poi(let poi, let place): SightPage(poi: poi, place: place)
                 case .stay(let stay, let q): StayPage(stay: stay, query: q)
                 case .way(let title, let spots): WayView(title: title, spots: spots)
@@ -87,6 +89,7 @@ struct ToastView: View {
     }
 }
 
+struct Saved: Codable, Hashable, Identifiable { let poi: Poi; let place: Place; var id: String { poi.id } }
 /// Всё, что общее для экранов: настройки, поездки, кошелёк и черновик поиска.
 @MainActor @Observable final class AppModel {
     var tab = Tab.home
@@ -107,11 +110,9 @@ struct ToastView: View {
     var start = Calendar.current.date(byAdding: .day, value: 21, to: .now)!
     var end = Calendar.current.date(byAdding: .day, value: 26, to: .now)!
     var people = 2
-    // Что человек выбрал сам: места, еда и жильё одного города
-    var picked: [Poi] = []
-    var pickedPlace: Place?
-    // Цены, которые человек увидел у партнёров, и его отзывы
-    var quotes: [String: [String: Quote]] { didSet { store("quotes", quotes) } }
+    // Сохранённые места, еда и жильё. Из них же собирается поездка
+    var saved: [Saved] { didSet { store("saved", saved) } }
+    func saved(in place: Place?) -> [Poi] { saved.filter { $0.place.id == place?.id }.map(\.poi) }
     var reviews: [String: Review] { didSet { store("reviews", reviews) } }
     var realRates = API.live
 
@@ -128,7 +129,7 @@ struct ToastView: View {
         currency = d.string(forKey: "currency") ?? (CURRENCIES.contains(own) ? own : ru ? "RUB" : "USD")
         theme = d.string(forKey: "theme") ?? "auto"
         home = d.data(forKey: "home").flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
-        quotes = Self.read("quotes") ?? [:]
+        saved = Self.read("saved") ?? []
         reviews = Self.read("reviews") ?? [:]
         Prefs.lang = lang
         Prefs.currency = currency
@@ -179,8 +180,7 @@ struct ToastView: View {
 
     func toggle(_ p: Poi, _ place: Place) {
         Haptic.tap()
-        if pickedPlace?.id != place.id { picked = []; pickedPlace = place }
-        if let i = picked.firstIndex(of: p) { picked.remove(at: i) } else { if p.kind == "hotels" { picked.removeAll { $0.kind == "hotels" } }; picked.append(p) }
+        if let i = saved.firstIndex(where: { $0.poi.id == p.id }) { saved.remove(at: i) } else { saved.append(Saved(poi: p, place: place)) }
     }
     /// Откуда считать дорогу: от жилья в поездке, иначе от центра города.
     func base(_ place: Place) -> Spot {
@@ -191,6 +191,9 @@ struct ToastView: View {
     /// Ставит билет, жильё или транспорт в поездку вместо прежнего.
     func put(_ item: JSON, in trip: String) async throws {
         let now = try await API.get("/trips/\(trip)", as: TripBox.self).trip, kind = item["kind"] as? String ?? ""
+        var item = item
+        // Цена считалась в валюте приложения, у поездки она может быть своя
+        if let cost = item["cost"] as? Double, now.currency != currency { item["cost"] = convert(self, cost, currency, now.currency).map { $0.rounded() }.orNull }
         if let old = now.items?.first(where: { $0.kind == kind }) {
             var body = item
             if body["cost"] == nil { body["cost"] = NSNull() }

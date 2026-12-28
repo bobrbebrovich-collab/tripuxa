@@ -1,5 +1,6 @@
 import './shim.ts'
 import { prefs } from './prefs.ts'
+import { setFares } from './fares.ts'
 import { send, setRates } from './real.ts'
 
 /** Единственная точка входа для Swift: тот же ответ, что у сервера, строкой JSON. */
@@ -9,3 +10,4 @@ import { send, setRates } from './real.ts'
   void send(method, path, body ? JSON.parse(body) : undefined).then((r) => done(r.status, JSON.stringify(r.data ?? null)))
 }
 ;(globalThis as any).tripuxaRates = setRates
+;(globalThis as any).tripuxaFares = setFares

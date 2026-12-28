@@ -66,7 +66,7 @@ struct OfflineSheet: View {
                     }
                 }
             }
-            Note(tr("Без интернета не откроются цены, отзывы и новые маршруты по карте. Их показывают сайты партнёров и Карты Apple.", "Prices, reviews and new map routes need internet: they come from partner sites and Apple Maps."))
+            Note(tr("Только с интернетом: цены, отзывы, новые маршруты", "Needs internet: prices, reviews, new routes"))
         } foot: { BigButton(title: finished ? tr("Готово", "Done") : tr("Скачать фото и описания", "Download photos and descriptions"), disabled: finished) { try await download() } }
         .languagePack($pack) { ok in language = ok; if ok { Haptic.good() } }
         .task { if let lang, Interpreter.can(lang, app.lang) { language = await Interpreter.ready(lang, app.lang) } }

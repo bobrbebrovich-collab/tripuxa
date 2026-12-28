@@ -154,33 +154,61 @@ extension View {
 struct TranslateView: View {
     @Environment(AppModel.self) private var app
     @State var place: Place?
-    @State private var mode = 0
     @State private var mine = "ru"
     @State private var other = "en"
     @State private var it = Interpreter()
+    @State private var talk = false
+    @State private var photo = false
+    @State private var ready = false
     init(place: Place?) { _place = State(initialValue: place) }
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
-                Picker("", selection: $mode) { Text(tr("Разговор", "Talk")).tag(0); Text(tr("Текст", "Text")).tag(1); Text(tr("Фото", "Photo")).tag(2) }.pickerStyle(.segmented)
-                HStack(spacing: 8) {
-                    lang($mine)
-                    Button { Haptic.tap(); withAnimation(.snappy) { swap(&mine, &other) } } label: { Image(systemName: "arrow.left.arrow.right").fontWeight(.semibold).frame(width: 44, height: 44) }.accessibilityLabel(tr("Поменять языки", "Swap languages"))
-                    lang($other)
-                }
-            }.padding(.horizontal, 20).padding(.vertical, 10)
-            switch mode {
-            case 0: TalkView(it: it, mine: mine, other: other)
-            case 1: TextTranslate(it: it, mine: mine, other: other, place: place)
-            default: PhotoTranslate(it: it, mine: mine, other: other, local: currencyOf(place?.cc))
-            }
+            LangBar(mine: $mine, other: $other).padding(.horizontal, 20).padding(.vertical, 10)
+            TextTranslate(it: it, mine: mine, other: other, place: place, talk: { talk = true }, photo: { photo = true })
         }
         .background(Color.page).interpreter(it).screen(tr("Переводчик", "Translator"))
-        .onAppear { let own = String(Locale.preferredLanguages.first?.prefix(2) ?? "en"); mine = app.lang == "en" && own != "ru" && LANGS.contains(own) ? own : app.lang; if place == nil { place = app.currentTrip?.place ?? app.nextTrip?.place }; if let l = langOf(place?.cc), l != mine { other = l } else { other = mine == "en" ? "ru" : "en" } }
-        .tour("photo") { mode = 2 }.tour("words") { mode = 1 }
+        .fullScreenCover(isPresented: $talk) { Cover(title: tr("Разговор", "Conversation"), mine: $mine, other: $other) { TalkView(it: $0, mine: mine, other: other) } }
+        .fullScreenCover(isPresented: $photo) { Cover(title: tr("Фото", "Photo"), mine: $mine, other: $other) { PhotoTranslate(it: $0, mine: mine, other: other, local: currencyOf(place?.cc)) } }
+        .onAppear {
+            guard !ready else { return }
+            ready = true
+            let own = String(Locale.preferredLanguages.first?.prefix(2) ?? "en"), last = UserDefaults.standard.string(forKey: "translateTo")
+            mine = app.lang == "en" && own != "ru" && LANGS.contains(own) ? own : app.lang
+            if place == nil { place = app.currentTrip?.place ?? app.nextTrip?.place }
+            other = [langOf(place?.cc), last, mine == "en" ? "ru" : "en"].compactMap { $0 }.first { $0 != mine } ?? "en"
+        }
+        .onChange(of: other) { if ready { UserDefaults.standard.set(other, forKey: "translateTo") } }
+        .tour("photo") { photo = true }.tour("talk") { talk = true }
+    }
+}
+/// Разговор и фото открываются на весь экран со своей очередью переводов.
+private struct Cover<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @Binding var mine: String
+    @Binding var other: String
+    @ViewBuilder let content: (Interpreter) -> Content
+    @State private var it = Interpreter()
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) { LangBar(mine: $mine, other: $other).padding(.horizontal, 20).padding(.vertical, 10); content(it).frame(maxHeight: .infinity) }
+                .background(Color.page).interpreter(it).screen(title)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("Закрыть", "Close")) } }
+        }.overlay(alignment: .bottom) { ToastView() }
+    }
+}
+private struct LangBar: View {
+    @Binding var mine: String
+    @Binding var other: String
+    var body: some View {
+        HStack(spacing: 4) {
+            lang($mine)
+            Button { Haptic.tap(); withAnimation(.snappy) { swap(&mine, &other) } } label: { Image(systemName: "arrow.left.arrow.right").fontWeight(.semibold).foregroundStyle(Color.accent).frame(width: 44, height: 44) }.accessibilityLabel(tr("Поменять языки", "Swap languages"))
+            lang($other)
+        }.background(Color.surface, in: Capsule())
     }
     private func lang(_ code: Binding<String>) -> some View {
-        Menu { Picker("", selection: code) { ForEach(LANGS, id: \.self) { Text(langName($0)).tag($0) } } } label: { HStack(spacing: 5) { Text(langName(code.wrappedValue)).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7); Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary) }.foregroundStyle(Color.primary).frame(maxWidth: .infinity, minHeight: 44).background(Color.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous)) }
+        Menu { Picker("", selection: code) { ForEach(LANGS, id: \.self) { Text(langName($0)).tag($0) } } } label: { Text(langName(code.wrappedValue)).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Color.primary).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle()) }
     }
 }
 private func explain(_ e: Error) -> String {
@@ -204,7 +232,7 @@ private struct TalkView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    if said.isEmpty && ear.lang == nil { Blank(icon: "bubble.left.and.bubble.right", title: tr("Говорите по очереди", "Take turns speaking"), line: tr("Нажмите на свой язык и говорите. Телефон переведёт и произнесёт вслух.", "Tap your language and speak. The phone translates and reads it aloud.")).padding(.top, 40) }
+                    if said.isEmpty && ear.lang == nil { Blank(icon: "bubble.left.and.bubble.right", title: tr("Говорите по очереди", "Take turns speaking")).padding(.top, 40) }
                     ForEach(said) { s in bubble(s).id(s.id) }
                     if ear.lang != nil { Text(ear.text.isEmpty ? tr("Слушаю…", "Listening…") : ear.text).font(.title3).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8).id("now") }
                 }.padding(.horizontal, 20).padding(.vertical, 12)
@@ -212,7 +240,7 @@ private struct TalkView: View {
         }
         .safeAreaInset(edge: .bottom) { HStack(spacing: 12) { mic(mine, true); mic(other, false) }.padding(.horizontal, 20).padding(.vertical, 12) }
         .onDisappear { ear.stop(send: false) }
-        .tour("talk") { said = [Said(me: true, text: "Сколько стоит этот ковёр?", out: "Bu halı ne kadar?", to: "tr"), Said(me: false, text: "Sizin için bin beş yüz lira", out: "Для вас полторы тысячи лир", to: "ru")] }
+        .task { if Tripuxa.shows("talk") { said = [Said(me: true, text: "Сколько стоит этот ковёр?", out: "Bu halı ne kadar?", to: "tr"), Said(me: false, text: "Sizin için bin beş yüz lira", out: "Для вас полторы тысячи лир", to: "ru")] } }
         .sheet(item: $big) { s in SheetPage(title: "") { Text(s.out ?? s.text).font(.system(size: 44, weight: .bold)).minimumScaleFactor(0.4).frame(maxWidth: .infinity, minHeight: 260).multilineTextAlignment(.center) } }
     }
     private func bubble(_ s: Said) -> some View {
@@ -248,43 +276,93 @@ private struct TalkView: View {
         } } catch { app.say(explain(error)); Haptic.bad() } }
     }
 }
+private struct Past: Codable, Hashable, Identifiable { let text: String; let out: String; let from: String; let to: String; var id: String { from + to + text } }
+/// Текст: большое поле, перевод сразу под ним, снизу разговор, голос и камера.
 private struct TextTranslate: View {
     @Environment(AppModel.self) private var app
     let it: Interpreter, mine: String, other: String, place: Place?
+    let talk: () -> Void, photo: () -> Void
     @State private var text = ""
     @State private var out = ""
     @State private var note = ""
+    @State private var back = false
     @State private var price = false
+    @State private var ear = Ear()
+    @State private var past: [Past] = (UserDefaults.standard.data(forKey: "translations")).flatMap { try? JSONDecoder().decode([Past].self, from: $0) } ?? []
     @FocusState private var focus: Bool
+    private var from: String { back ? other : mine }
+    private var to: String { back ? mine : other }
     var body: some View {
-        Page(gap: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                TextField(tr("Напишите или вставьте текст", "Type or paste text"), text: $text, axis: .vertical).font(.title3).lineLimit(2...8).focused($focus)
+        Page(gap: 14) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    TextField(tr("Текст", "Text"), text: ear.lang == nil ? $text : .constant(ear.text), axis: .vertical).font(.title2).lineLimit(3...10).focused($focus)
+                    if !text.isEmpty { Button { text = ""; out = "" } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.tertiary).frame(width: 36, height: 32) }.accessibilityLabel(tr("Стереть", "Clear")) }
+                }
+                if text.isEmpty && ear.lang == nil { PasteButton(payloadType: String.self) { list in if let s = list.first { Task { @MainActor in text = s } } }.buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Color.accent) }
                 if !out.isEmpty {
                     Divider()
-                    Text(out).font(.title2.weight(.semibold)).textSelection(.enabled)
-                    HStack(spacing: 24) {
-                        Button { Voice.say(out, VOICES[other] ?? other) } label: { Image(systemName: "speaker.wave.2") }.accessibilityLabel(tr("Произнести", "Speak"))
-                        Button { UIPasteboard.general.string = out; app.say(tr("Скопировано", "Copied")) } label: { Image(systemName: "doc.on.doc") }.accessibilityLabel(tr("Скопировать", "Copy"))
+                    Text(out).font(.title2.weight(.semibold)).foregroundStyle(Color.accent).textSelection(.enabled)
+                    HStack(spacing: 26) {
+                        Button { Voice.say(out, VOICES[to] ?? to) } label: { Image(systemName: "speaker.wave.2.fill") }.accessibilityLabel(tr("Произнести", "Speak"))
+                        Button { UIPasteboard.general.string = out; Haptic.good(); app.say(tr("Скопировано", "Copied")) } label: { Image(systemName: "doc.on.doc") }.accessibilityLabel(tr("Скопировать", "Copy"))
+                        ShareLink(item: out) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel(tr("Поделиться", "Share"))
                     }.font(.title3)
                 }
-                if !note.isEmpty { Note(note); if let u = googleTranslate(text, mine, other) { Button(tr("Открыть Google Переводчик", "Open Google Translate")) { InApp.open(u) }.fontWeight(.medium) } }
-            }.padding(16).background(Color.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Group2 {
-                if let place, PHRASES[LANGUAGE[place.cc] ?? ""] != nil { RowButton(icon: "character.bubble", label: tr("Готовые фразы", "Ready phrases"), sub: place.name.s) { app.open(.phrases(place)) }; Rule() }
-                RowButton(icon: "coloncurrencysign.arrow.circlepath", label: tr("Перевести цену", "Convert a price")) { price = true }
+                if !note.isEmpty { Note(note); if let u = googleTranslate(text, from, to) { Button("Google") { InApp.open(u) }.fontWeight(.medium) } }
+            }.padding(18).background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            if text.isEmpty {
+                Group2 {
+                    if let place, PHRASES[LANGUAGE[place.cc] ?? ""] != nil { RowButton(icon: "character.bubble", label: tr("Фразы", "Phrases"), value: place.name.s) { app.open(.phrases(place)) }; Rule() }
+                    RowButton(icon: "banknote", label: tr("Перевести цену", "Convert a price")) { price = true }
+                }
+                if !past.isEmpty {
+                    HStack { Heading(tr("Недавние", "Recent")); Button(tr("Очистить", "Clear")) { withAnimation { past = [] }; UserDefaults.standard.removeObject(forKey: "translations") } }.padding(.top, 8)
+                    Group2 { ForEach(past.prefix(10)) { p in RowButton(label: p.out, sub: p.text, chevron: false) { text = p.text }; if p.id != past.prefix(10).last?.id { Rule() } } }
+                }
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 0) {
+                tool("bubble.left.and.bubble.right.fill", tr("Разговор", "Talk"), talk)
+                Button { mic() } label: { Image(systemName: ear.lang == nil ? "mic.fill" : "waveform").font(.system(size: 27, weight: .medium)).symbolEffect(.variableColor.iterative, isActive: ear.lang != nil).foregroundStyle(Color.onAccent).frame(width: 76, height: 76).background(ear.lang == nil ? Color.accent : Color.bad, in: Circle()) }.buttonStyle(Press(scale: 0.92)).accessibilityLabel(tr("Сказать голосом", "Speak"))
+                tool("camera.fill", tr("Фото", "Photo"), photo)
+            }.padding(.horizontal, 20).padding(.vertical, 10).background(Color.page)
+        }
         .sheet(isPresented: $price) { ConvertSheet(main: app.currency) }
+        .onDisappear { ear.stop(send: false) }
+        .tour("words") { text = "Где ближайшая аптека?"; out = "En yakın eczane nerede?" }
         .task(id: [text, mine, other]) {
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
             note = ""
-            guard !t.isEmpty else { out = ""; return }
-            try? await Task.sleep(for: .milliseconds(500))
+            guard !t.isEmpty else { out = ""; back = false; return }
+            try? await Task.sleep(for: .milliseconds(450))
             if Task.isCancelled { return }
-            do { let r = try await it([t], from: mine, to: other)[0]; if !Task.isCancelled { out = r } } catch { if !Task.isCancelled { out = ""; note = explain(error) } }
+            // Вставили текст на чужом языке: переводим в обратную сторону, менять языки не нужно
+            let r = NLLanguageRecognizer()
+            r.languageConstraints = [NLLanguage(mine), NLLanguage(other)]
+            r.processString(t)
+            back = r.dominantLanguage?.rawValue.hasPrefix(other) == true && (r.languageHypotheses(withMaximum: 1).values.first ?? 0) > 0.85 && mine != other
+            do {
+                let r = try await it([t], from: from, to: to)[0]
+                if Task.isCancelled { return }
+                #if DEBUG_TOUR
+                if r == t { return }
+                #endif
+                out = r
+                try? await Task.sleep(for: .seconds(1.5))
+                if !Task.isCancelled { keep(Past(text: t, out: r, from: from, to: to)) }
+            } catch { if !Task.isCancelled { out = ""; note = explain(error) } }
         }
     }
+    private func keep(_ p: Past) { past = Array(([p] + past.filter { $0.id != p.id }).prefix(20)); UserDefaults.standard.set(try? JSONEncoder().encode(past), forKey: "translations") }
+    private func mic() {
+        Haptic.tap()
+        focus = false
+        if ear.lang != nil { ear.stop(send: true); return }
+        Task { do { try await ear.start(mine) { text = $0 } } catch { app.say(explain(error)); Haptic.bad() } }
+    }
+    private func tool(_ icon: String, _ label: String, _ run: @escaping () -> Void) -> some View { Button { Haptic.tap(); run() } label: { VStack(spacing: 6) { Image(systemName: icon).font(.title3).frame(height: 26); Text(label).font(.footnote.weight(.medium)) }.foregroundStyle(Color.primary).frame(maxWidth: .infinity, minHeight: 64).contentShape(Rectangle()) }.buttonStyle(Press()) }
 }
 
 // MARK: - Перевод по фото
@@ -398,7 +476,7 @@ private struct PhotoTranslate: View {
                 else if !signs.isEmpty { Picker("", selection: $original) { Text(tr("Перевод", "Translation")).tag(false); Text(tr("Оригинал", "Original")).tag(true) }.pickerStyle(.segmented) }
                 prices
                 if signs.contains(where: { $0.out != nil }) { VStack(alignment: .leading, spacing: 10) { Heading(tr("Текст", "Text")); Group2 { ForEach(signs) { s in Row(label: s.out ?? s.text, sub: s.out == s.text ? nil : s.text); if s.id != signs.last?.id { Rule() } } } } }
-            } else { Blank(icon: "text.viewfinder", title: tr("Меню, вывеска, ценник", "A menu, sign or price tag"), line: tr("Перевод ляжет поверх текста на снимке, цены посчитаем в вашей валюте.", "The translation appears over the text, and prices are converted to your currency.")).padding(.top, 30) }
+            } else { Blank(icon: "text.viewfinder", title: tr("Меню, вывеска, ценник", "A menu, sign or price tag")).padding(.top, 30) }
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
@@ -409,8 +487,14 @@ private struct PhotoTranslate: View {
         .fullScreenCover(isPresented: $camera) { Camera { set($0) }.ignoresSafeArea() }
         .onChange(of: picked) { Task { if let d = try? await picked?.loadTransferable(type: Data.self), let i = UIImage(data: d) { set(i) } } }
         .onChange(of: [mine, other]) { if let image { set(image) } }
-        .onAppear { money = local ?? "USD" }
-        .tour("photo") { if let i = Pictures.art("menu") { set(i) } }
+        .onAppear {
+            guard money.isEmpty else { return }
+            money = local ?? "USD"
+            #if !DEBUG_TOUR
+            if UIImagePickerController.isSourceTypeAvailable(.camera) { camera = true }
+            #endif
+        }
+        .task { if Tripuxa.shows("photo"), let i = Pictures.art("menu") { set(i) } }
     }
     @ViewBuilder private var prices: some View {
         let list = Reader.prices(signs.map(\.text))

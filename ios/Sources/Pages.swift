@@ -1,48 +1,9 @@
 import SwiftUI
 import MapKit
 
-// MARK: - Сравнение цен
-
-struct Quote: Codable, Hashable { let price: Double; let currency: String; let at: Date }
-/// Цены партнёров на одни и те же даты. Страница открывается внутри приложения, найденная цена остаётся в списке.
-struct Quotes: View {
-    @Environment(AppModel.self) private var app
-    let key: String, links: [Partner]
-    var currency = Prefs.currency
-    var note = true
-    var pick: ((Double, String) async throws -> Void)? = nil
-    @State private var asking: Partner?
-    @State private var text = ""
-    private var saved: [String: Quote] { app.quotes[key] ?? [:] }
-    var body: some View {
-        let best = saved.filter { $0.value.currency == currency }.min { $0.value.price < $1.value.price }
-        VStack(alignment: .leading, spacing: 10) {
-            Heading(tr("Сравнить цены", "Compare prices"))
-            Group2 { ForEach(links, id: \.self) { l in
-                let q = saved[l.name]
-                HStack(spacing: 0) {
-                    Button { if let url = URL(string: l.url) { InApp.open(url) { text = ""; asking = l } } } label: {
-                        HStack { VStack(alignment: .leading, spacing: 1) { Text(l.name).foregroundStyle(Color.primary); if let q { Text(tr("вы видели ", "you saw it ") + q.at.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(locale))).font(.footnote).foregroundStyle(.secondary) } }; Spacer(minLength: 8); if q == nil { Text(tr("Смотреть", "Open")).foregroundStyle(Color.accent) } }.padding(.leading, 16).padding(.vertical, 9).frame(minHeight: 54).contentShape(Rectangle())
-                    }.buttonStyle(Press(scale: 0.99))
-                    Button { text = q.map { String(Int($0.price)) } ?? ""; asking = l } label: { if let q { Text(money(q.price, q.currency)).fontWeight(.semibold).monospacedDigit().foregroundStyle(best?.key == l.name ? Color.good : Color.primary) } else { Image(systemName: "square.and.pencil").foregroundStyle(.secondary) } }
-                        .padding(.horizontal, 14).frame(minHeight: 54).accessibilityLabel(tr("Записать цену", "Write down the price"))
-                }
-                if l != links.last { Rule() }
-            } }
-            if let best, let pick { BigButton(title: tr("Взять за \(money(best.value.price, currency)), \(best.key)", "Take it for \(money(best.value.price, currency)), \(best.key)")) { try await pick(best.value.price, best.key) } }
-            if note { Note(tr("Партнёр покажет настоящую цену на ваши даты. Запишите её, и мы сравним.", "The partner shows the real price for your dates. Write it down and we will compare.")) }
-        }
-        .alert(tr("Какая цена на \(asking?.name ?? "")?", "What is the price on \(asking?.name ?? "")?"), isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { l in
-            TextField(currency, text: $text).keyboardType(.decimalPad)
-            Button(tr("Сохранить", "Save")) { if let n = number(text), n > 0 { app.quotes[key, default: [:]][l.name] = Quote(price: n, currency: currency, at: .now); Haptic.good() } }
-            Button(tr("Пропустить", "Skip"), role: .cancel) {}
-        } message: { _ in Text(tr("Сумма за всех, \(currencyName(currency).lowercased())", "Total for everyone, \(currencyName(currency))")) }
-    }
-}
-
 // MARK: - Отзывы
 
-struct Review: Codable, Hashable { var stars: Int; var text: String; var at: Date }
+struct Review: Codable, Hashable { var stars: Int; var text: String; var at: Date; var name: String? = nil }
 struct Reviews: View {
     @Environment(AppModel.self) private var app
     let poi: Poi
@@ -54,16 +15,15 @@ struct Reviews: View {
         VStack(alignment: .leading, spacing: 10) {
             Heading(tr("Отзывы", "Reviews"))
             Group2 {
-                if let u = webURL("https://www.google.com/maps/search/", ["api": "1", "query": what]) { RowButton(icon: "star.bubble", label: "Google", sub: tr("Оценки и отзывы гостей", "Guest ratings and reviews")) { InApp.open(u) }; Rule() }
-                if let u = webURL("https://www.tripadvisor.\(Prefs.lang == "ru" ? "ru" : "com")/Search", ["q": poi.nameLocal ?? poi.name]) { RowButton(icon: "text.bubble", label: "Tripadvisor", sub: tr("Отзывы туристов", "Traveller reviews")) { InApp.open(u) }; Rule() }
-                if let u = webURL("https://yandex.ru/maps/", ["text": what, "ll": "\(poi.lon),\(poi.lat)", "z": "17"]) { RowButton(icon: "map", label: tr("Яндекс Карты", "Yandex Maps"), sub: tr("Отзывы на русском", "Reviews in Russian")) { InApp.open(u) } }
+                if let u = webURL("https://www.google.com/maps/search/", ["api": "1", "query": what]) { RowButton(icon: "star.bubble", label: "Google") { InApp.open(u) }; Rule() }
+                if let u = webURL("https://www.tripadvisor.\(Prefs.lang == "ru" ? "ru" : "com")/Search", ["q": poi.nameLocal ?? poi.name]) { RowButton(icon: "text.bubble", label: "Tripadvisor") { InApp.open(u) }; Rule() }
+                if let u = webURL("https://yandex.ru/maps/", ["text": what, "ll": "\(poi.lon),\(poi.lat)", "z": "17"]) { RowButton(icon: "map", label: tr("Яндекс Карты", "Yandex Maps")) { InApp.open(u) } }
             }
             VStack(alignment: .leading, spacing: 12) {
-                HStack { Text(tr("Ваша оценка", "Your rating")).fontWeight(.medium); Spacer(); ForEach(1...5, id: \.self) { n in Button { Haptic.tap(); withAnimation(.snappy) { app.reviews[poi.id] = Review(stars: n, text: text, at: .now) } } label: { Image(systemName: n <= (mine?.stars ?? 0) ? "star.fill" : "star").font(.title3).foregroundStyle(n <= (mine?.stars ?? 0) ? Color(hex: "#f5a623") : Color.secondary).frame(width: 32, height: 40) }.accessibilityLabel(tr("\(n) из 5", "\(n) of 5")) } }
+                HStack { Text(tr("Ваша оценка", "Your rating")).fontWeight(.medium); Spacer(); ForEach(1...5, id: \.self) { n in Button { Haptic.tap(); withAnimation(.snappy) { app.reviews[poi.id] = Review(stars: n, text: text, at: .now, name: poi.name) } } label: { Image(systemName: n <= (mine?.stars ?? 0) ? "star.fill" : "star").font(.title3).foregroundStyle(n <= (mine?.stars ?? 0) ? Color(hex: "#f5a623") : Color.secondary).frame(width: 32, height: 40) }.accessibilityLabel(tr("\(n) из 5", "\(n) of 5")) } }
                 if mine != nil {
                     TextField(tr("Пара слов: что понравилось, что нет", "A few words: what was good or bad"), text: $text, axis: .vertical).lineLimit(1...6).focused($focus).onChange(of: text) { app.reviews[poi.id]?.text = text }
                     Button { UIPasteboard.general.string = text; focus = false; if let u = webURL("https://www.google.com/maps/search/", ["api": "1", "query": what]) { InApp.open(u) }; if !text.isEmpty { app.say(tr("Текст скопирован, вставьте его в отзыв", "Text copied, paste it into the review")) } } label: { Text(tr("Опубликовать в Google", "Post on Google")).fontWeight(.medium) }
-                    Note(tr("Отзыв сохранён на этом телефоне.", "Your review is saved on this phone."))
                 }
             }.padding(16).background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }.onAppear { text = mine?.text ?? "" }
@@ -75,6 +35,7 @@ struct Reviews: View {
 struct PoiPage<Extra: View, Foot: View>: View {
     @Environment(AppModel.self) private var app
     let poi: Poi, place: Place
+    var toTrip: (() -> Void)? = nil
     @ViewBuilder let extra: Extra
     @ViewBuilder let foot: Foot
     @State private var site: Site?
@@ -101,6 +62,7 @@ struct PoiPage<Extra: View, Foot: View>: View {
                         if let phone = poi.phone, let url = URL(string: "tel:\(phone.filter { $0.isNumber || $0 == "+" })") { act("phone", tr("Позвонить", "Call")) { UIApplication.shared.open(url) } }
                         act("arrow.triangle.turn.up.right.diamond", tr("Дорога", "Directions")) { app.open(.way(poi.name, [app.base(place), poi.spot])) }
                         act("character.bubble", tr("Водителю", "For the driver")) { show = true }
+                        if let toTrip { act("suitcase", tr("В поездку", "To a trip"), toTrip) }
                         if let w = poi.website, let url = URL(string: w) { act("globe", tr("Сайт", "Website")) { InApp.open(url) } }
                     }
                     extra
@@ -115,7 +77,7 @@ struct PoiPage<Extra: View, Foot: View>: View {
                     if let h = site?.hours ?? poi.hours.map({ [$0] }), !h.isEmpty { VStack(alignment: .leading, spacing: 10) { Heading(tr("Часы работы", "Opening hours")); Group2 { ForEach(h, id: \.self) { Row(label: $0); if $0 != h.last { Rule() } } } } }
                     VStack(alignment: .leading, spacing: 10) {
                         Heading(tr("На карте", "On the map"))
-                        Button { app.open(.way(poi.name, [app.base(place), poi.spot])) } label: { Map(initialPosition: .camera(MapCamera(centerCoordinate: poi.spot.at, distance: 1100, pitch: 45)), interactionModes: []) { Marker(poi.name, coordinate: poi.spot.at).tint(Color.accent) }.mapStyle(.standard(elevation: .realistic)).frame(height: 200).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).allowsHitTesting(false) }.buttonStyle(Press())
+                        Button { app.open(.way(poi.name, [app.base(place), poi.spot])) } label: { Map(initialPosition: .camera(MapCamera(centerCoordinate: poi.spot.at, distance: 1100, pitch: 45)), interactionModes: []) { Marker(poi.name, coordinate: poi.spot.at).tint(Color.accent) }.mapStyle(.standard(elevation: .realistic)).frame(height: 200).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).allowsHitTesting(false).overlay(alignment: .topTrailing) { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).frame(width: 36, height: 36).background(.regularMaterial, in: Circle()).padding(10) } }.buttonStyle(Press()).accessibilityLabel(tr("Открыть карту", "Open the map"))
                         if let a = poi.address, !a.isEmpty { Text(a).foregroundStyle(.secondary).textSelection(.enabled) }
                     }
                     Reviews(poi: poi)
@@ -139,15 +101,14 @@ struct PoiPage<Extra: View, Foot: View>: View {
         let taste = TASTE[poi.dishKey] ?? []
         if !taste.isEmpty || site?.menu != nil {
             VStack(alignment: .leading, spacing: 10) {
-                Heading(tr("Что попробовать", "What to try"))
+                Heading(tr("Типичные блюда", "Typical dishes"))
                 Group2 {
                     ForEach(taste, id: \.0) { t in Row(label: tr(t.0, t.2), sub: tr(t.1, t.3)); if t.0 != taste.last?.0 || site?.menu != nil { Rule() } }
                     if let m = site?.menu, let url = URL(string: m) { RowButton(icon: "menucard", label: tr("Меню на сайте", "Menu on the website")) { InApp.open(url) } }
                 }
-                if !taste.isEmpty { Note(tr("Это типичные блюда такой кухни. Что есть сегодня, покажет меню.", "These are typical dishes of this cuisine. See the menu for what is on today.")) }
             }
         }
-        if PHRASES[LANGUAGE[place.cc] ?? ""] != nil { Group2 { RowButton(icon: "character.bubble", label: tr("Фразы для ресторана", "Restaurant phrases"), sub: tr("Попросить столик, счёт, предупредить об аллергии", "Ask for a table, the bill, mention an allergy")) { app.open(.phrases(place)) } } }
+        if PHRASES[LANGUAGE[place.cc] ?? ""] != nil { Group2 { RowButton(icon: "character.bubble", label: tr("Фразы для ресторана", "Restaurant phrases")) { app.open(.phrases(place)) } } }
     }
     private func act(_ icon: String, _ label: String, _ run: @escaping () -> Void) -> some View {
         Button { Haptic.tap(); run() } label: { VStack(spacing: 7) { Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Color.accent).frame(width: 52, height: 52).background(Color.surface, in: Circle()); Text(label).font(.footnote.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8) }.frame(maxWidth: .infinity) }.buttonStyle(Press(scale: 0.93))
@@ -158,7 +119,11 @@ struct SightPage: View {
     let poi: Poi, place: Place
     @State private var add = false
     var body: some View {
-        PoiPage(poi: poi, place: place) { EmptyView() } foot: { BigButton(title: app.picked.contains(poi) ? tr("Убрать из выбранного", "Remove from selection") : tr("Добавить в поездку", "Add to the trip"), soft: app.picked.contains(poi)) { if app.trips.isEmpty || app.picked.contains(poi) || !app.picked.isEmpty { app.toggle(poi, place) } else { add = true } } }
+        let saved = app.saved.contains { $0.id == poi.id }
+        PoiPage(poi: poi, place: place, toTrip: { add = true }) { EmptyView() } foot: { HStack(spacing: 10) {
+            BigButton(title: tr("Как добраться", "Get directions")) { app.open(.way(poi.name, [app.base(place), poi.spot])) }
+            SideButton(icon: saved ? "bookmark.fill" : "bookmark", label: tr("Сохранить", "Save")) { app.toggle(poi, place) }
+        } }
             .sheet(isPresented: $add) { AddSheet(place: place, start: nil, end: nil, items: [poi.item]) }
     }
 }
@@ -201,7 +166,7 @@ struct PhrasesView: View {
     var body: some View {
         let lang = LANGUAGE[place.cc] ?? "", list = PHRASES[lang] ?? []
         Page {
-            Group2 { RowButton(icon: "translate", label: tr("Переводчик", "Translator"), sub: tr("Разговор голосом, текст и фото", "Voice, text and photos")) { app.open(.translate(place)) } }
+            Group2 { RowButton(icon: "translate", label: tr("Переводчик", "Translator")) { app.open(.translate(place)) } }
             if list.isEmpty { Note(tr("Готовых фраз для этой страны пока нет.", "There are no ready phrases for this country yet.")) } else {
                 Group2 { ForEach(Array(list.enumerated()), id: \.offset) { n, p in
                     HStack(spacing: 0) {
@@ -210,7 +175,6 @@ struct PhrasesView: View {
                     }
                     if n < list.count - 1 { Rule() }
                 } }
-                Note(tr("Нажмите на фразу, чтобы показать её крупно.", "Tap a phrase to show it in large type."))
             }
         }.screen(tr("Разговорник", "Phrasebook"))
             .sheet(isPresented: Binding(get: { big != nil }, set: { if !$0 { big = nil } })) { SheetPage(title: "") { Text(big ?? "").font(.system(size: 46, weight: .bold)).minimumScaleFactor(0.5).frame(maxWidth: .infinity, minHeight: 260).multilineTextAlignment(.center) } }

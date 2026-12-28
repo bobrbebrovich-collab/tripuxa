@@ -21,7 +21,7 @@ private struct PlaceBody: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 4) { Text(p.name.s).font(.largeTitle.bold()); Text(info.country.s).foregroundStyle(.secondary); if let line = info.line { Text(line.s).padding(.top, 4) } }
                     Group2 {
-                        RowButton(icon: "airplane", label: tr("Билеты", "Tickets")) { app.open(.flights(p)) }; Rule()
+                        RowButton(icon: "airplane", label: tr("Билеты", "Tickets")) { app.open(.flights(p, .plane)) }; Rule()
                         RowButton(icon: "bed.double", label: tr("Жильё", "Stays")) { app.open(.stays(p)) }; Rule()
                         RowButton(icon: "fork.knife", label: tr("Рестораны", "Food")) { app.open(.explore(p, "food")) }; Rule()
                         RowButton(icon: "building.columns", label: tr("Места", "Sights")) { app.open(.explore(p, "sights")) }; Rule()
@@ -62,7 +62,7 @@ struct PoiLoader<Content: View>: View {
     @State private var failed = false
     var body: some View {
         ZStack {
-            if let items { if items.isEmpty { Blank(icon: "mappin.slash", title: tr("Здесь пока пусто", "Nothing here yet"), line: tr("Попробуйте другой раздел.", "Try another section.")) } else { content(items) } }
+            if let items { if items.isEmpty { Blank(icon: "mappin.slash", title: tr("Здесь пока пусто", "Nothing here yet")) } else { content(items) } }
             else if failed { Retry { Task { await load() } } } else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 240) }
         }.task(id: place.id + kind) { items = nil; await load() }
     }
@@ -74,18 +74,19 @@ struct ExploreView: View {
     @State var kind: String
     @State private var choose = false
     @State private var map = false
+    @State private var full = false
     init(place: Place?, kind: String) { _place = State(initialValue: place); _kind = State(initialValue: kind) }
     var body: some View {
         ZStack {
             if let place {
-                let mine = app.pickedPlace?.id == place.id ? app.picked : []
+                let mine = app.saved(in: place)
                 PoiLoader(place: place, kind: kind) { items in
-                    if map { PoiMap(place: place, items: items) }
+                    if map { PoiMap(place: place, items: items, full: $full) }
                     else { Page(gap: 0) { ForEach(items) { p in PoiRow(poi: p, on: mine.contains(p), toggle: { app.toggle(p, place) }) { app.open(.poi(p, place)) }; Divider().padding(.leading, 114) } } }
                 }
-                .safeAreaInset(edge: .top) { ChipRow(options: POI_KINDS.map { (id: $0.id, label: tr($0.ru, $0.en)) }, on: { $0 == kind }) { kind = $0 }.padding(.horizontal, 20).padding(.vertical, 8).background(Color.page) }
-                .safeAreaInset(edge: .bottom) { if !mine.isEmpty { BigButton(title: tr("Собрать поездку: \(mine.count)", "Build a trip: \(mine.count)")) { app.open(.planner(place)) }.padding(.horizontal, 20).padding(.vertical, 10).transition(.move(edge: .bottom).combined(with: .opacity)) } }
-                .animation(.spring(duration: 0.35), value: mine.isEmpty)
+                .safeAreaInset(edge: .top) { ChipRow(options: POI_KINDS.map { (id: $0.id, label: tr($0.ru, $0.en)) }, on: { $0 == kind }) { kind = $0 }.padding(.horizontal, 20).padding(.vertical, 8).background(Color.page).frame(height: full ? 0 : nil).clipped() }
+                .toolbar(full ? .hidden : .visible, for: .navigationBar, .tabBar)
+                .onChange(of: map) { full = false }
                 .tour("map") { map = true }
             } else { PlaceChooser(place: $place) }
         }
@@ -125,7 +126,7 @@ struct PoiRow: View {
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }.buttonStyle(Press(scale: 0.985))
-            if let toggle { Button(action: toggle) { Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").font(.system(size: 27)).foregroundStyle(Color.accent).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44) }.accessibilityLabel(tr("Выбрать", "Select")).accessibilityAddTraits(on ? .isSelected : []) }
+            if let toggle { Button(action: toggle) { Image(systemName: on ? "bookmark.fill" : "bookmark").font(.system(size: 21, weight: .medium)).foregroundStyle(Color.accent).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44) }.accessibilityLabel(tr("Сохранить", "Save")).accessibilityAddTraits(on ? .isSelected : []) }
         }.padding(.vertical, 10)
     }
 }
@@ -135,18 +136,42 @@ extension Poi {
     var about: String { kind == "food" ? CUISINE[dishKey].map { tr($0.0, $0.1) } ?? type : type }
     var caption: String { [rating.map { "★ \($0.formatted(.number.precision(.fractionLength(1)).locale(locale)))" }, about, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
 }
+/// Вид карты. Выбор запоминается для всех карт приложения.
+enum MapLook: String, CaseIterable { case scheme, satellite, hybrid, traffic
+    var name: String { switch self { case .scheme: tr("Схема", "Map"); case .satellite: tr("Спутник", "Satellite"); case .hybrid: tr("Гибрид", "Hybrid"); case .traffic: tr("Пробки", "Traffic") } }
+    var icon: String { switch self { case .scheme: "map"; case .satellite: "globe.europe.africa"; case .hybrid: "square.2.layers.3d"; case .traffic: "car.2" } }
+    func style(points: Bool = true) -> MapStyle {
+        let p: PointOfInterestCategories = points ? .all : .excludingAll
+        return switch self { case .scheme: .standard(elevation: .realistic, pointsOfInterest: p); case .satellite: .imagery(elevation: .realistic); case .hybrid: .hybrid(elevation: .realistic, pointsOfInterest: p); case .traffic: .standard(elevation: .realistic, pointsOfInterest: p, showsTraffic: true) }
+    }
+}
+/// Слои и карта на весь экран.
+struct MapTools: View {
+    @Binding var look: MapLook
+    @Binding var full: Bool
+    var body: some View {
+        VStack(spacing: 10) {
+            Menu { Picker("", selection: $look) { ForEach(MapLook.allCases, id: \.self) { Label($0.name, systemImage: $0.icon).tag($0) } } } label: { button("square.3.layers.3d") }.accessibilityLabel(tr("Слои", "Layers"))
+            Button { Haptic.tap(); withAnimation(.spring(duration: 0.35)) { full.toggle() } } label: { button(full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(full ? tr("Свернуть карту", "Exit full screen") : tr("На весь экран", "Full screen"))
+        }.padding(12)
+    }
+    private func button(_ icon: String) -> some View { Image(systemName: icon).font(.body.weight(.semibold)).foregroundStyle(Color.primary).frame(width: 46, height: 46).background(.regularMaterial, in: Circle()).shadow(color: .black.opacity(0.12), radius: 5, y: 2) }
+}
 /// Карта с метками. Нажали на метку: снизу фото и название, оттуда страница места.
 private struct PoiMap: View {
     @Environment(AppModel.self) private var app
     let place: Place, items: [Poi]
+    @Binding var full: Bool
+    @AppStorage("mapLook") private var look = MapLook.scheme
     @State private var selected: String?
     var body: some View {
-        let mine = app.pickedPlace?.id == place.id ? app.picked : []
+        let mine = app.saved(in: place)
         Map(initialPosition: .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon), latitudinalMeters: 5000, longitudinalMeters: 5000)), selection: $selected) {
-            ForEach(items.prefix(90)) { p in Marker(p.name, systemImage: mine.contains(p) ? "checkmark" : p.isFood ? "fork.knife" : "mappin", coordinate: p.spot.at).tint(mine.contains(p) ? Color.good : Color(hex: "#0077c2")).tag(p.id) }
+            ForEach(items.prefix(90)) { p in Marker(p.name, systemImage: mine.contains(p) ? "bookmark.fill" : p.isFood ? "fork.knife" : "mappin", coordinate: p.spot.at).tint(mine.contains(p) ? Color.good : Color(hex: "#0077c2")).tag(p.id) }
             UserAnnotation()
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll)).mapControls { MapUserLocationButton(); MapCompass(); MapScaleView() }
+        .mapStyle(look.style(points: false)).mapControls { MapUserLocationButton(); MapCompass(); MapScaleView() }
+        .overlay(alignment: .topLeading) { MapTools(look: $look, full: $full) }
         .safeAreaInset(edge: .bottom) { if let p = items.first(where: { $0.id == selected }) {
             PoiRow(poi: p, on: mine.contains(p), toggle: { app.toggle(p, place) }) { app.open(.poi(p, place)) }.padding(.horizontal, 12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).padding(.horizontal, 12).padding(.bottom, 8).transition(.move(edge: .bottom).combined(with: .opacity))
         } }
@@ -195,24 +220,20 @@ struct TransportView: View {
                 if let airport {
                     Group2 {
                         RowButton(icon: "airplane.arrival", label: tr("Из аэропорта", "From the airport"), sub: "\(airport.name) – \(base.name)") { app.open(.way(tr("Из аэропорта", "From the airport"), [airport, base])) }
-                        if move == .transit, let u = transit(airport, base) { Rule(); RowButton(icon: "tram", label: tr("На общественном транспорте", "By public transport"), sub: tr("Рейсы и время покажет Google Карты", "Google Maps shows lines and times")) { InApp.open(u) } }
+                        if move == .transit, let u = transit(airport, base) { Rule(); RowButton(icon: "tram", label: tr("На общественном транспорте", "By public transport")) { InApp.open(u) } }
                     }
                 }
                 switch move {
                 case .transit: Loaded("/transport/local?place=\(API.escape(place.id))", as: LineList.self) { r in stations(r.stations ?? [], place, base) }
                 case .taxi:
                     VStack(alignment: .leading, spacing: 10) {
-                        Heading(tr("Узнать цену поездки", "Check the fare"))
+                        Heading(tr("Вызвать", "Order a ride"))
                         Group2 { ForEach(taxis(base), id: \.self) { l in LinkRow(link: l); if l != taxis(base).last { Rule() } } }
-                        Note(tr("Какой сервис работает в городе, видно после открытия. Цена зависит от времени и спроса.", "You will see which service works in this city once it opens. Fares depend on time and demand."))
                     }
                 case .car: Loaded(API.query("/transport/cars", ["place": place.id, "from": from, "to": to]), as: CarList.self) { r in
                     VStack(alignment: .leading, spacing: 20) {
                         Text(Day.range(from, to)).foregroundStyle(.secondary)
-                        Quotes(key: "car:\(place.id):\(from):\(to)", links: r.links, currency: current?.currency ?? app.currency, pick: trip == nil ? nil : { price, name in
-                            var j = Move.car.item; j["cost"] = price; j["note"] = name; j["url"] = r.links.first { $0.name == name }?.url ?? ""
-                            try await app.put(j, in: trip!); Haptic.good(); dismiss()
-                        })
+                        Partners(title: tr("Аренда авто", "Car hire"), links: r.links)
                     }
                 }
                 }
@@ -227,7 +248,7 @@ struct TransportView: View {
         VStack(alignment: .leading, spacing: 10) {
             Heading(tr("Станции рядом", "Stations nearby"))
             if near.isEmpty { Note(tr("Станции для этого города не найдены.", "No stations found for this city.")) }
-            else { Group2 { ForEach(near) { s in RowButton(icon: s.sort == "ferry_terminal" ? "ferry" : "tram", label: s.name, sub: s.distance) { app.open(.way(s.name, [base, s.spot])) }; if s.id != near.last?.id { Rule() } } }; Note(tr("Нажмите, чтобы увидеть дорогу от вас: \(base.name).", "Tap to see the way from \(base.name).")) }
+            else { Group2 { ForEach(near) { s in RowButton(icon: s.sort == "ferry_terminal" ? "ferry" : "tram", label: s.name, sub: s.distance) { app.open(.way(s.name, [base, s.spot])) }; if s.id != near.last?.id { Rule() } } } }
         }
     }
     private func taxis(_ to: Spot) -> [Partner] { [

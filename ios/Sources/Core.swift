@@ -87,6 +87,8 @@ final class Demo: @unchecked Sendable {
         guard let data = try? JSONSerialization.data(withJSONObject: rates), let text = String(data: data, encoding: .utf8) else { return }
         queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaRates")?.call(withArguments: [text]) }
     }
+    /// Настоящие цены направления. Пишутся в ту же очередь, поэтому следующий запрос их уже видит.
+    func setFares(_ route: String, _ json: String) { queue.async { _ = self.start()?.objectForKeyedSubscript("tripuxaFares")?.call(withArguments: [route, json]) } }
     func call(_ method: String, _ path: String, _ body: Data?) async throws -> (Int, Data) {
         let lang = Prefs.lang, currency = Prefs.currency, text = body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
         return try await withCheckedThrowingContinuation { (next: CheckedContinuation<(Int, Data), Error>) in
@@ -125,10 +127,12 @@ struct Offer: Codable, Hashable, Identifiable {
     let id: String; let price: Double; let currency: String; let airline: Airline; let from: String; let to: String; let departAt: String
     let returnAt: String?; let arriveAt: String?; let returnArriveAt: String?; let transfers: Int; let returnTransfers: Int?; let minutes: Int?; let returnMinutes: Int?; let url: String?
 }
-struct FlightResult: Decodable { let configured: Bool; let offers: [Offer]; let links: [Partner]; let place: Place? }
+struct FlightResult: Decodable { let configured: Bool; let offers: [Offer]; let links: [Partner]; let place: Place?; let demo: Bool?; let exact: Bool? }
+struct FareDay: Decodable, Hashable { let date: String; let price: Double? }
+struct FareDays: Decodable { let demo: Bool; let days: [FareDay] }
 enum Ride: String, CaseIterable, Hashable { case plane, train, bus
     var name: String { switch self { case .plane: tr("Самолёт", "Plane"); case .train: tr("Поезд", "Train"); case .bus: tr("Автобус", "Bus") } }
-    var icon: String { switch self { case .plane: "airplane"; case .train: "tram.fill"; case .bus: "bus.fill" } }
+    var icon: String { switch self { case .plane: "airplane"; case .train: "train.side.front.car"; case .bus: "bus.fill" } }
 }
 /// trip: из какой поездки открыли поиск. Выбранное вернётся в неё.
 struct FlightQuery: Hashable { let from: Place; let to: Place; let depart: String; let back: String?; let people: Int; var ride = Ride.plane; var trip: String? = nil }
@@ -138,7 +142,7 @@ struct CheapList: Decodable { let directions: [Cheap] }
 struct Stay: Codable, Hashable, Identifiable {
     let id: String; let name: String; let type: String; let lat: Double; let lon: Double; let km: Double; let stars: Double?; let rating: Double?; let reviews: Int?
     let photo: String?; let amenities: [String]; let total: Double?; let currency: String?; let links: [Partner]?
-    var nameLocal: String? = nil; var website: String? = nil; var phone: String? = nil; var address: String? = nil; var wd: String? = nil
+    var nameLocal: String? = nil; var website: String? = nil; var phone: String? = nil; var address: String? = nil; var wd: String? = nil; var demo: Bool? = nil
     var poi: Poi { Poi(id: id, name: name, nameLocal: nameLocal, kind: "hotels", sort: type, lat: lat, lon: lon, km: km, address: address, hours: nil, phone: phone, website: website, cuisine: nil, photo: photo, rating: rating, wd: wd) }
 }
 struct StayResult: Decodable { let configured: Bool; let stays: [Stay]; let links: [Partner] }

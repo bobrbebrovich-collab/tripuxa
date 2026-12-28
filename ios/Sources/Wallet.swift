@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let TEST = { tr("Тестовый режим. Деньги не настоящие, расплатиться в магазине пока нельзя.", "Test mode. The money is not real, and you cannot pay in shops yet.") }
+private let TEST = { tr("Тестовый режим, деньги не настоящие", "Test mode. The money is not real, and you cannot pay in shops yet.") }
 private let CATEGORIES: [(id: String, icon: String, ru: String, en: String)] = [("food", "fork.knife", "Еда", "Food"), ("stay", "bed.double", "Жильё", "Stay"), ("transport", "car", "Транспорт", "Transport"), ("shopping", "cart", "Покупки", "Shopping"), ("other", "ticket", "Другое", "Other")]
 private func category(_ id: String?) -> (id: String, icon: String, ru: String, en: String) { CATEGORIES.first { $0.id == id } ?? CATEGORIES[4] }
 /// Число из поля: запятая и точка равноправны, не больше двух знаков после них.
@@ -201,7 +201,7 @@ private struct MonthSheet: View {
 }
 private struct OffersSheet: View {
     let offers: [DiscountOffer]
-    var body: some View { SheetPage(title: tr("Скидки по карте", "Card discounts")) { Group2 { ForEach(offers, id: \.self) { o in let c = category(o.category); Row(icon: c.icon, label: tr(c.ru, c.en), value: "\(Int(o.percent))%", strong: true); if o != offers.last { Rule() } } }; Note(tr("Это примеры. Договоров с партнёрами пока нет, скидка действует только на пробные покупки.", "These are examples. There are no partner deals yet, so discounts apply to test purchases only.")) } }
+    var body: some View { SheetPage(title: tr("Скидки по карте", "Card discounts")) { Group2 { ForEach(offers, id: \.self) { o in let c = category(o.category); Row(icon: c.icon, label: tr(c.ru, c.en), value: "\(Int(o.percent))%", strong: true); if o != offers.last { Rule() } } }; Note(tr("Примеры: договоров с партнёрами пока нет", "These are examples. There are no partner deals yet, so discounts apply to test purchases only.")) } }
 }
 
 // MARK: - Действия

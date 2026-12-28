@@ -22,18 +22,18 @@ import SwiftUI
                 trip = t
             }
             let stays = trip.stays(), name = env["TOUR"] ?? "", q = trip.tickets(from: app.home ?? to)
-            // Цены только для снимка экрана
-            app.quotes[q.key] = ["Aviasales": Quote(price: 38_400, currency: "RUB", at: .now), "KAYAK": Quote(price: 41_250, currency: "RUB", at: .now)]
             func poi(_ kind: String, _ test: (Poi) -> Bool) async -> Poi? { (try? await Live.pois(to, kind))?.first(where: test) }
             switch name {
             case "place": app.homePath = [.place(to.id)]
-            case "flights": app.homePath = [.flights(to)]
-            case "tickets": app.homePath = [.flightResults(q)]
+            case "flights": app.homePath = [.flights(to, .plane)]
+            case "tickets", "ticket": app.homePath = [.flightResults(q)]
+            case "bus": if let a = app.destinations.first(where: { $0.id == "prague" })?.place, let b = app.destinations.first(where: { $0.id == "venice" })?.place { app.homePath = [.flightResults(FlightQuery(from: a, to: b, depart: q.depart, back: nil, people: 1, ride: .bus))] }
+            case "saved": for p in ((try? await Live.pois(to, "food")) ?? []).prefix(3) where !app.saved.contains(where: { $0.id == p.id }) { app.toggle(p, to) }; app.homePath = [.saved]
             case "train": app.homePath = [.flightResults(trip.tickets(from: app.home ?? to, ride: .train))]
             case "stays": app.homePath = [.stayResults(stays)]
             case "hotel": if let s = try? await stays.load("RUB").stays.first(where: { $0.website != nil }) { app.homePath = [.stay(s, stays)] }
             case "food", "map": app.homePath = [.explore(to, "food")]
-            case "picked": for p in (try? await Live.pois(to, "food"))?.prefix(3) ?? [] { app.toggle(p, to) }; app.homePath = [.explore(to, "food")]
+            case "picked": for p in (try? await Live.pois(to, "food"))?.prefix(3) ?? [] where !app.saved.contains(where: { $0.id == p.id }) { app.toggle(p, to) }; app.homePath = [.explore(to, "food")]
             case "sights": app.homePath = [.explore(to, "sights")]
             case "dish", "review": if let p = await poi("food", { $0.website != nil && $0.dishKey != "table" }) { app.homePath = [.poi(p, to)] }
             case "sight": if let p = await poi("sights", { $0.wd != nil && $0.photo != nil }) { app.homePath = [.poi(p, to)] }
@@ -42,7 +42,7 @@ import SwiftUI
             case "phrases": app.homePath = [.phrases(to)]
             case "transport": app.homePath = [.transport(to, nil)]
             case "taxi": app.homePath = [.transport(to, trip.id)]
-            case "planner": for p in (try? await Live.pois(to, "sights"))?.prefix(3) ?? [] { app.toggle(p, to) }; app.homePath = [.planner(to)]
+            case "planner": for p in (try? await Live.pois(to, "sights"))?.prefix(3) ?? [] where !app.saved.contains(where: { $0.id == p.id }) { app.toggle(p, to) }; app.homePath = [.planner(to)]
             case "trips": app.tab = .trips
             case "trip", "trip2", "trip3", "item", "offline": app.openTrip(trip.id)
             case "wallet", "frozen", "pay", "topup", "swap", "op": app.tab = .wallet
@@ -66,7 +66,9 @@ extension View {
         task { guard Tour.env["TOUR"] == name else { return }; try? await Task.sleep(for: .seconds(4)); await run() }
     }
 }
+func shows(_ name: String) -> Bool { ProcessInfo.processInfo.environment["TOUR"] == name }
 #else
 import SwiftUI
+func shows(_ name: String) -> Bool { false }
 extension View { func tour(_ name: String, _ run: @escaping @MainActor () async -> Void) -> some View { self } }
 #endif

@@ -8,7 +8,7 @@ struct TripsView: View {
         let past = app.trips.filter { ($0.end_date ?? "9") < Day.today }, next = app.trips.filter { !past.contains($0) }
         Page(gap: 12) {
             if !app.tripsLoaded { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
-            else if app.trips.isEmpty { Blank(icon: "suitcase", title: tr("Поездок пока нет", "No trips yet"), line: tr("Соберём билеты, жильё, транспорт и дни в одном месте.", "Tickets, stay, transport and days in one place.")); BigButton(title: tr("Собрать поездку", "Build a trip")) { app.open(.planner(nil)) } }
+            else if app.trips.isEmpty { Blank(icon: "suitcase", title: tr("Поездок пока нет", "No trips yet")); BigButton(title: tr("Собрать поездку", "Build a trip")) { app.open(.planner(nil)) } }
             ForEach(next) { t in Button { app.open(.trip(t.id)) } label: { TripRow(trip: t) }.buttonStyle(Press()) }
             if !past.isEmpty { Heading(tr("Прошедшие", "Past")).padding(.top, 12); ForEach(past) { t in Button { app.open(.trip(t.id)) } label: { TripRow(trip: t) }.buttonStyle(Press()) } }
         }
@@ -25,6 +25,8 @@ extension Trip {
 }
 extension Item {
     var spot: Spot? { lat.flatMap { a in lon.map { Spot(name: title, lat: a, lon: $0) } } }
+    /// Цена из примера: её нельзя показывать без пометки.
+    var demo: Bool { url?.hasSuffix("#demo") == true }
     var ride: Ride? { ref.flatMap { Ride(rawValue: $0.replacingOccurrences(of: "ride:", with: "")) } }
     /// Место из базы по ссылке в пункте. Свой пункт открывается как обычная точка.
     @MainActor func poi(_ place: Place) async -> Poi? {
@@ -88,9 +90,9 @@ struct TripView: View {
             BigButton(title: tr("Добавить места и рестораны", "Add places and food"), soft: true) { app.open(.explore(trip.place, "sights")) }
             Costs(trip: trip, items: items)
             Group2 {
-                RowButton(icon: "translate", label: tr("Переводчик", "Translator"), sub: tr("Голос, текст, фото и цены", "Voice, text, photos and prices")) { app.open(.translate(trip.place)) }; Rule()
-                if PHRASES[LANGUAGE[trip.place.cc] ?? ""] != nil { RowButton(icon: "character.bubble", label: tr("Разговорник", "Phrasebook"), sub: tr("Главные фразы с произношением", "Key phrases with audio")) { app.open(.phrases(trip.place)) }; Rule() }
-                RowButton(icon: "wifi.slash", label: tr("Без интернета", "Offline"), sub: tr("Скачать поездку на телефон", "Save the trip on the phone")) { offline = true }
+                RowButton(icon: "translate", label: tr("Переводчик", "Translator")) { app.open(.translate(trip.place)) }; Rule()
+                if PHRASES[LANGUAGE[trip.place.cc] ?? ""] != nil { RowButton(icon: "character.bubble", label: tr("Разговорник", "Phrasebook")) { app.open(.phrases(trip.place)) }; Rule() }
+                RowButton(icon: "wifi.slash", label: tr("Без интернета", "Offline")) { offline = true }
             }
         }.refreshable { await load() }
     }
@@ -150,7 +152,7 @@ private struct Costs: View {
     var body: some View {
         let sum = { (k: [String]) in items.filter { k.contains($0.kind) }.reduce(0) { $0 + ($1.cost ?? 0) } }, tickets = sum(["flight"]), stay = sum(["stay"]), all = items.reduce(0) { $0 + ($1.cost ?? 0) }, unknown = tr("не указано", "not set")
         VStack(alignment: .leading, spacing: 10) {
-            Heading(tr("Расходы", "Costs"))
+            HStack { Heading(tr("Расходы", "Costs")); if items.contains(where: { $0.demo && $0.cost != nil }) { DemoTag() } }
             Group2 {
                 Row(label: tr("Билеты", "Tickets"), value: tickets > 0 ? money(tickets, trip.currency) : unknown); Rule()
                 Row(label: tr("Жильё", "Stay"), value: stay > 0 ? money(stay, trip.currency) : unknown); Rule()
@@ -165,7 +167,6 @@ private struct Costs: View {
                 Button { Haptic.tap(); if !done.insert(e.0).inserted { done.remove(e.0) }; UserDefaults.standard.set(Array(done), forKey: "extra:" + trip.id) } label: { HStack(spacing: 12) { Image(systemName: done.contains(e.0) ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(done.contains(e.0) ? Color.good : Color.secondary).padding(.leading, 16); Row(label: e.1, sub: e.2).padding(.leading, -16) } }.buttonStyle(Press(scale: 0.99)).accessibilityAddTraits(done.contains(e.0) ? .isSelected : [])
                 if e.0 != extra.last?.0 { Rule() }
             } }
-            Note(tr("Отмечайте то, что уже проверили.", "Tick what you have checked."))
         }.onAppear { done = Set(UserDefaults.standard.stringArray(forKey: "extra:" + trip.id) ?? []) }
     }
 }
@@ -185,7 +186,7 @@ private struct ReplaceSheet: View {
     }
 }
 struct Done: Decodable {}
-private struct ItemRow: View {
+struct ItemRow: View {
     let item: Item, currency: String
     var body: some View {
         HStack(spacing: 12) {
@@ -194,6 +195,7 @@ private struct ItemRow: View {
                 if !item.booked && item.cost == nil && ["flight", "stay"].contains(item.kind) { Text(tr("Узнать цену", "Check the price")).font(.subheadline.weight(.medium)).foregroundStyle(Color.accent).padding(.top, 3) } }
             Spacer(minLength: 6)
             if item.booked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).accessibilityLabel(tr("Забронировано", "Booked")) }
+            if item.demo { DemoTag() }
             if let c = item.cost, c > 0 { Text(money(c, currency)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
         }.foregroundStyle(Color.primary).padding(.leading, 16).padding(.vertical, 9).frame(minHeight: 52).contentShape(Rectangle())
     }
@@ -313,7 +315,7 @@ struct PlannerView: View {
     private struct Pick: Identifiable { let id: Int }
     var body: some View {
         @Bindable var app = app
-        let mine = place != nil && app.pickedPlace?.id == place?.id ? app.picked : []
+        let mine = app.saved(in: place)
         Page {
             Group2 {
                 RowButton(label: tr("Откуда", "From"), value: app.home?.name.s ?? tr("Выберите", "Choose")) { picking = 0 }; Rule()
@@ -324,7 +326,7 @@ struct PlannerView: View {
             }
             if !mine.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Heading(tr("Вы выбрали", "Your picks"))
+                    Heading(tr("Сохранённое", "Saved"))
                     Group2 {
                         ForEach(mine) { p in HStack { Text(p.name).lineLimit(1); Spacer(); Button { if let place { app.toggle(p, place) } } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(width: 44, height: 44) }.accessibilityLabel(tr("Убрать", "Remove")) }.padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52); Rule() }
                         Toggle(tr("Дополнить другими местами", "Fill in with more places"), isOn: $fill).padding(.horizontal, 16).frame(minHeight: 52)
@@ -345,7 +347,7 @@ struct PlannerView: View {
         .safeAreaInset(edge: .bottom) { BigButton(title: tr("Собрать поездку", "Build the trip"), disabled: place == nil) {
             guard let place else { return }
             let t = try await app.assemble(place: place, days: days, pace: pace, level: level, tickets: tickets, stay: stay, move: move, picks: mine, fill: fill || mine.isEmpty)
-            Haptic.good(); app.picked = []; app.openTrip(t.id)
+            Haptic.good(); app.openTrip(t.id)
         }.padding(.horizontal, 20).padding(.vertical, 10) }
         .screen(tr("Новая поездка", "New trip"))
         .sheet(item: Binding(get: { picking.map { Pick(id: $0) } }, set: { picking = $0?.id })) { p in PlacePicker(title: p.id == 0 ? tr("Откуда", "From") : tr("Куда", "To")) { if p.id == 0 { app.home = $0 } else { place = $0 } } }
@@ -367,15 +369,15 @@ extension AppModel {
             items = arrange(all, days, (place.lat, place.lon))
         }
         if tickets, let home, home.id != place.id {
-            let ride: Ride = (home.iata ?? "").isEmpty || (place.iata ?? "").isEmpty ? .train : .plane, q = FlightQuery(from: home, to: place, depart: from, back: days > 1 ? to : nil, people: people, ride: ride)
-            let links = ride == .plane ? (try? await API.get(API.query("/flights", ["from": home.iata, "to": place.iata, "depart": from, "ret": q.back, "adults": "\(people)", "currency": currency]), as: FlightResult.self))?.links ?? [] : q.ground
-            items.append(q.item(cost: nil, note: [Day.range(from, q.back), ride.name].joined(separator: ", "), url: links.first?.url ?? ""))
+            let ride: Ride = (home.iata ?? "").isEmpty || (place.iata ?? "").isEmpty ? .train : .plane, q = FlightQuery(from: home, to: place, depart: from, back: days > 1 ? to : nil, people: people, ride: ride), found = try? await q.load()
+            let links = ride == .plane ? found?.links ?? [] : q.ground, offer = found?.exact == false ? nil : found?.offers.min { $0.price < $1.price }
+            items.append(q.item(offer, demo: found?.demo == true, links: links))
         }
         if stay {
             let q = StayQuery(place: place, checkin: from, checkout: max(to, Day.add(from, 1)), people: people)
             let list = (try? await q.load(currency).stays) ?? [], cheap = list.filter { ["hostel", "guest_house"].contains($0.type) && $0.km < 3 }, near = list.filter { $0.type == "hotel" && $0.km < 3 }
             let best = picks.first { $0.kind == "hotels" }.flatMap { p in list.first { $0.id == p.id } } ?? (level == 0 ? cheap.first : nil) ?? near.first { $0.website != nil } ?? near.first ?? list.first
-            if let best { var j = best.poi.item; j["kind"] = "stay"; j["day"] = 0; j["cost"] = best.total.orNull; j["note"] = best.caption; j["url"] = best.links?.first?.url ?? ""; items.append(j) }
+            if let best { items.append(best.item) }
         }
         if let move { var j = move.item; j["day"] = 0; items.append(j) }
         return try await createTrip(place: place, start: from, end: to, people: people, budget: plan?.estimate.total, items: items)

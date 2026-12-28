@@ -4,7 +4,8 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @State private var search = false
     private let services: [(String, String, String, Route)] = [
-        ("airplane", "Билеты", "Tickets", .flights(nil)), ("hotel", "Жильё", "Stays", .stays(nil)), ("classical_building", "Места", "Sights", .explore(nil, "sights")), ("spaghetti", "Рестораны", "Food", .explore(nil, "food")), ("taxi", "Транспорт", "Transport", .transport(nil, nil)),
+        ("airplane", "Самолёт", "Flights", .flights(nil, .plane)), ("train.side.front.car", "Поезд", "Trains", .flights(nil, .train)), ("bus.fill", "Автобус", "Buses", .flights(nil, .bus)), ("bed.double.fill", "Жильё", "Stays", .stays(nil)),
+        ("fork.knife", "Рестораны", "Food", .explore(nil, "food")), ("building.columns.fill", "Места", "Sights", .explore(nil, "sights")), ("car.fill", "Транспорт", "Transport", .transport(nil, nil)), ("translate", "Переводчик", "Translate", .translate(nil)),
     ]
     var body: some View {
         Page(gap: 24) {
@@ -12,13 +13,17 @@ struct HomeView: View {
                 HStack(spacing: 10) { Image(systemName: "magnifyingglass").fontWeight(.semibold); Text(tr("Город или страна", "City or country")); Spacer() }
                     .foregroundStyle(.secondary).padding(.horizontal, 16).frame(height: 52).background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }.buttonStyle(Press())
-            HStack(alignment: .top, spacing: 0) { ForEach(services, id: \.0) { s in
-                Button { app.open(s.3) } label: { VStack(spacing: 5) { Obj(name: s.0).frame(width: 50, height: 50); Text(tr(s.1, s.2)).font(.caption.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8) }.frame(maxWidth: .infinity) }.buttonStyle(Press(scale: 0.9))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 16) { ForEach(services, id: \.0) { s in
+                Button { app.open(s.3) } label: {
+                    VStack(spacing: 7) {
+                        Image(systemName: s.0).font(.system(size: 23, weight: .medium)).foregroundStyle(Color.accent).frame(width: 60, height: 60).background(Color.surface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                        Text(tr(s.1, s.2)).font(.caption.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.75)
+                    }.frame(maxWidth: .infinity)
+                }.buttonStyle(Press(scale: 0.92))
             } }
             if let trip = app.nextTrip { Button { app.openTrip(trip.id) } label: { TripRow(trip: trip) }.buttonStyle(Press()) }
-            RowButton(icon: "point.topleft.down.to.point.bottomright.curvepath", label: tr("Собрать поездку целиком", "Build a whole trip")) { app.open(.planner(nil)) }.background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            RowButton(icon: "translate", label: tr("Переводчик", "Translator"), sub: tr("Голос, текст, фото и цены", "Voice, text, photos and prices")) { app.open(.translate(nil)) }.background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            if !Net.shared.on { Label(tr("Нет интернета. Поездки, места, фразы и карта-стрелка работают.", "You are offline. Trips, places, phrases and the pointer still work."), systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary) }
+            RowButton(icon: "point.topleft.down.to.point.bottomright.curvepath", label: tr("Собрать поездку", "Build a trip")) { app.open(.planner(nil)) }.background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            if !Net.shared.on { Label(tr("Нет интернета", "Offline"), systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary) }
             Heading(tr("Популярное", "Popular"))
             if app.failed { Retry { Task { await app.loadHome() } } }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 18) { ForEach(app.destinations.filter { $0.place.photo != nil }.prefix(12)) { d in
