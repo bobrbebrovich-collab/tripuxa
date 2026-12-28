@@ -149,6 +149,10 @@ struct FlightResultsView: View {
         }
         ForEach(all) { o in Button { open = o } label: { TicketView(offer: o, query: q, dates: r.exact == false) }.buttonStyle(Press(scale: 0.985)) }
         if all.isEmpty { Blank(icon: q.ride.icon, title: q.ride == .plane ? tr("Билетов не нашлось", "No flights found") : tr("Здесь лучше самолётом", "Better to fly")) }
+        if let near = r.near?.filter({ !direct || $0.transfers == 0 }), !near.isEmpty {
+            Heading(tr("Соседние даты", "Nearby dates")).padding(.top, 6)
+            ForEach(near) { o in Button { open = o } label: { TicketView(offer: o, query: q, dates: true) }.buttonStyle(Press(scale: 0.985)) }
+        }
         Partners(title: all.isEmpty ? tr("Поискать у партнёров", "Search with partners") : tr("Проверить цену", "Check the price"), links: links)
     }
 }

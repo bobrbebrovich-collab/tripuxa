@@ -127,7 +127,7 @@ struct Offer: Codable, Hashable, Identifiable {
     let id: String; let price: Double; let currency: String; let airline: Airline; let from: String; let to: String; let departAt: String
     let returnAt: String?; let arriveAt: String?; let returnArriveAt: String?; let transfers: Int; let returnTransfers: Int?; let minutes: Int?; let returnMinutes: Int?; let url: String?
 }
-struct FlightResult: Decodable { let configured: Bool; let offers: [Offer]; let links: [Partner]; let place: Place?; let demo: Bool?; let exact: Bool? }
+struct FlightResult: Decodable { let configured: Bool; let offers: [Offer]; let links: [Partner]; let place: Place?; let demo: Bool?; let exact: Bool?; var near: [Offer]? = nil }
 struct FareDay: Decodable, Hashable { let date: String; let price: Double? }
 struct FareDays: Decodable { let demo: Bool; let days: [FareDay] }
 enum Ride: String, CaseIterable, Hashable { case plane, train, bus

@@ -9,7 +9,7 @@ import { aviasalesOffer } from '../server/providers/links.ts'
 
 const token = process.env.TRAVELPAYOUTS_TOKEN, out = process.argv[2] ?? 'fares', base = process.env.FARES_API ?? 'https://api.travelpayouts.com', pause = Number(process.env.FARES_PAUSE ?? 220)
 if (!token) { console.log('Ключа нет, цены не обновляются'); process.exit(0) }
-const FROM = (process.env.FARES_FROM ?? 'MOW LED KZN SVX OVB AER ALA NQZ TAS MSQ TBS EVN GYD FRU IST DXB').split(' '), MONTHS = Number(process.env.FARES_MONTHS ?? 4)
+const FROM = (process.env.FARES_FROM ?? 'MOW LED KZN SVX OVB AER ALA NQZ TAS MSQ TBS EVN GYD BSZ IST DXB').split(' '), MONTHS = Number(process.env.FARES_MONTHS ?? 4)
 const TO = [...new Set(curated.map((c) => c.place.iata).filter((x): x is string => !!x))]
 const months = Array.from({ length: MONTHS }, (_, i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i); return d.toISOString().slice(0, 7) })
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
@@ -42,9 +42,10 @@ async function route(from: string, to: string) {
     for (const t of r.data as Ticket[]) { const k = `${t.departure_at.slice(0, 10)}${t.return_at?.slice(0, 10) ?? ''}`, n = seen.get(k) ?? 0; if (n < 3) { seen.set(k, n + 1); best.set(`${k}${n}`, t) } }
   }
   if (!best.size) return
+  // Пояс берём у города, который спрашивали: Aviasales называет Баку BAK, а в справочнике он GYD
   const fares = [...best.values()].map((t) => ({
-    p: t.price, c: t.airline, n: names[t.airline] ?? { ru: t.airline, en: t.airline }, f: t.origin_airport || t.origin, t: t.destination_airport || t.destination, d: t.departure_at, a: arrival(t.origin, t.destination, t.departure_at, t.duration_to || (t.return_at ? undefined : t.duration)),
-    r: t.return_at || undefined, ra: t.return_at ? arrival(t.destination, t.origin, t.return_at, t.duration_back) : undefined, s: t.transfers ?? 0, rs: t.return_transfers, m: t.duration_to || (t.return_at ? undefined : t.duration), rm: t.duration_back || undefined, u: aviasalesOffer(t.link, 'ru'),
+    p: t.price, c: t.airline, n: names[t.airline] ?? { ru: t.airline, en: t.airline }, f: t.origin_airport || t.origin, t: t.destination_airport || t.destination, d: t.departure_at, a: arrival(from, to, t.departure_at, t.duration_to || (t.return_at ? undefined : t.duration)),
+    r: t.return_at || undefined, ra: t.return_at ? arrival(to, from, t.return_at, t.duration_back) : undefined, s: t.transfers ?? 0, rs: t.return_transfers, m: t.duration_to || (t.return_at ? undefined : t.duration), rm: t.duration_back || undefined, u: aviasalesOffer(t.link, 'ru'),
   }))
   writeFileSync(`${out}/${from}-${to}.json`, JSON.stringify({ at: new Date().toISOString(), currency: 'RUB', fares }))
   files++; total += fares.length

@@ -27,7 +27,7 @@ import SwiftUI
             switch name {
             case "place": app.homePath = [.place(to.id)]
             case "flights": app.homePath = [.flights(to, .plane)]
-            case "tickets", "ticket": app.homePath = [.flightResults(q)]
+            case "tickets", "ticket", "near": app.homePath = [.flightResults(q)]
             case "bus": if let a = app.destinations.first(where: { $0.id == "prague" })?.place, let b = app.destinations.first(where: { $0.id == "venice" })?.place { app.homePath = [.flightResults(FlightQuery(from: a, to: b, depart: q.depart, back: nil, people: 1, ride: .bus))] }
             case "saved": for p in ((try? await Live.pois(to, "food")) ?? []).prefix(3) where !app.saved.contains(where: { $0.id == p.id }) { app.toggle(p, to) }; app.homePath = [.saved]
             case "train": app.homePath = [.flightResults(trip.tickets(from: app.home ?? to, ride: .train))]

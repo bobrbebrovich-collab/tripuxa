@@ -39,24 +39,29 @@ function demo(q: Ask) {
 }
 // По земле примеры есть только там, где между странами вообще ездят
 const LAND = { train: [['RU', 'BY', 'KZ', 'UZ', 'KG'], ['FR', 'DE', 'IT', 'CH', 'AT', 'CZ', 'BE', 'NL', 'ES', 'PL', 'HU', 'SK']], bus: [['RU', 'BY', 'KZ', 'UZ', 'KG', 'GE', 'AM'], ['TR', 'GE'], ['FR', 'DE', 'IT', 'CH', 'AT', 'CZ', 'BE', 'NL', 'ES', 'PT', 'PL', 'HU', 'SK'], ['TH', 'MY', 'SG', 'KH', 'LA']] }
-const drives = (q: Ask) => q.ride === 'plane' ? true : km(q.a, q.b) < (q.ride === 'train' ? 4200 : 2400) && km(q.a, q.b) > 15 && (q.a.cc === q.b.cc || LAND[q.ride].some((g) => g.includes(q.a.cc) && g.includes(q.b.cc)))
+const drives = (q: Ask) => q.ride === 'plane' ? !!q.from && !!q.to : km(q.a, q.b) < (q.ride === 'train' ? 4200 : 2400) && km(q.a, q.b) > 15 && (q.a.cc === q.b.cc || LAND[q.ride].some((g) => g.includes(q.a.cc) && g.includes(q.b.cc)))
 
+// Ссылка из ленты открывает билет на одного. На нескольких ведём в тот же поиск с нужным числом мест
+const seats = (u: string, n: number) => n < 2 ? u : u.replace(/(\/search\/[A-Z]{3}\d{4}[A-Z]{3}(?:\d{4})?)1(?:\?.*)?$/, `$1${n}`)
 const real = (q: Ask) => {
   const feed = q.ride === 'plane' ? feeds.get(`${q.from}-${q.to}`) : undefined
   if (!feed) return null
   const rate = (FX[prefs.currency] ?? 0) / (FX[feed.currency] ?? 1), list = feed.fares.filter((f) => !!f.r === !!q.ret)
   if (!rate) return null
-  const offer = (f: Fare, i: number) => ({ id: `${f.c}${f.d}${f.r ?? ''}${i}`, price: Math.round(f.p * rate) * q.adults, currency: prefs.currency, airline: { code: f.c, name: f.n[prefs.lang] || f.c }, from: f.f, to: f.t, departAt: f.d, arriveAt: f.a, returnAt: f.r, returnArriveAt: f.ra, transfers: f.s, returnTransfers: f.rs, minutes: f.m, returnMinutes: f.rm, url: f.u })
-  return { at: feed.at, list, offer }
+  const offer = (f: Fare, i: number) => ({ id: `${f.c}${f.d}${f.r ?? ''}${i}`, price: Math.round(f.p * rate) * q.adults, currency: prefs.currency, airline: { code: f.c, name: f.n[prefs.lang] || f.c }, from: f.f, to: f.t, departAt: f.d, arriveAt: f.a, returnAt: f.r, returnArriveAt: f.ra, transfers: f.s, returnTransfers: f.rs, minutes: f.m, returnMinutes: f.rm, url: seats(f.u, q.adults) })
+  return { feed, at: feed.at, list, offer }
 }
+const away = (q: Ask, f: Fare) => Math.abs(gap(q.depart, f.d.slice(0, 10))) + (q.ret ? Math.abs(gap(q.ret, f.r!.slice(0, 10))) : 0)
 export function offers(q: Ask) {
   const links = q.ride === 'plane' ? flightLinks({ from: q.from, to: q.to, depart: q.depart, ret: q.ret, adults: q.adults, children: 0, infants: 0, business: false }, prefs.lang) : []
   const live = real(q)
-  if (live) {
+  // Дальше четырёх месяцев настоящих цен нет: там снова примеры
+  const around = live ? live.list.filter((f) => Math.abs(gap(q.depart, f.d.slice(0, 10))) <= 10 && (!q.ret || Math.abs(gap(f.d.slice(0, 10), f.r!.slice(0, 10)) - gap(q.depart, q.ret)) <= 4)).sort((x, y) => away(q, x) - away(q, y)) : []
+  if (live && around.length) {
     const same = live.list.filter((f) => f.d.startsWith(q.depart) && (!q.ret || f.r!.startsWith(q.ret)))
-    // На эти даты никто не искал: показываем ближайшие, на карточке видно, какие именно
-    const near = same.length ? same : live.list.filter((f) => Math.abs(gap(q.depart, f.d.slice(0, 10))) <= 10).sort((x, y) => Math.abs(gap(q.depart, x.d.slice(0, 10))) - Math.abs(gap(q.depart, y.d.slice(0, 10))))
-    return { configured: true, demo: false, exact: same.length > 0, at: live.at, links, offers: near.slice(0, 20).map(live.offer).sort((x, y) => x.price - y.price) }
+    // На эти даты искали мало или совсем не искали: рядом показываем соседние, на карточке видно, какие именно
+    const rest = around.filter((f) => !same.includes(f)).slice(0, 12).map(live.offer).sort((x, y) => x.price - y.price)
+    return { configured: true, demo: false, exact: same.length > 0, at: live.at, links, offers: same.length ? same.slice(0, 20).map(live.offer).sort((x, y) => x.price - y.price) : rest, near: same.length && same.length < 6 ? rest : [] }
   }
   const list = drives(q) ? demo(q) : []
   return { configured: true, demo: list.length > 0, exact: true, links, offers: list.map((o) => ({ ...o, url: links[0]?.url ?? '' })) }
@@ -69,6 +74,8 @@ export function calendar(q: Ask, start: string, count: number) {
     const list = live ? live.list.filter((f) => f.d.startsWith(d) && (!ret || f.r!.startsWith(ret))).map((f) => live.offer(f, 0).price) : drives(q) ? demo({ ...q, depart: d, ret }).map((o) => o.price) : []
     days.push({ date: d, price: list.length ? Math.min(...list) : null })
   }
+  // Ни одной настоящей цены на эти даты: полоска остаётся с примерами, как и список билетов
+  if (live && !days.some((x) => x.price)) { feeds.delete(`${q.from}-${q.to}`); const sample = calendar(q, start, count); feeds.set(`${q.from}-${q.to}`, live.feed); return sample }
   return { demo: !live, days }
 }
 // У сетевых отелей часто не указаны звёзды, но дешёвыми они не бывают
