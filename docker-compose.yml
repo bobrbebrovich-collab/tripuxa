@@ -1,0 +1,28 @@
+# Весь сервис на одном сервере: приложение, Postgres и HTTPS. Нужны DOMAIN и POSTGRES_PASSWORD в .env.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 3000
+      PUBLIC_URL: https://${DOMAIN:?укажите DOMAIN в .env}
+      TRUST_PROXY: 1
+      DATABASE_URL: postgres://tripuxa:${POSTGRES_PASSWORD:?укажите POSTGRES_PASSWORD в .env}@db:5432/tripuxa
+      DATABASE_SSL: ""
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: tripuxa, POSTGRES_DB: tripuxa, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tripuxa"], interval: 5s, retries: 20 }
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+    depends_on: [app]
+volumes: { db: {}, caddy: {} }

@@ -1,0 +1,34 @@
+name: iPhone
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'client/public/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: {group: ios, cancel-in-progress: true}
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Приложение для iPhone
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/result
+          bash ios/build.sh phone 2>&1 | tee /tmp/result/compile.txt
+          cp ios/out/Tripuxa.ipa /tmp/result/
+      - name: Экраны в симуляторе
+        run: |
+          set -o pipefail
+          bash ios/build.sh sim 2>&1 | tee /tmp/result/compile-sim.txt
+          bash ios/shots.sh /tmp/result 2>&1 | tee /tmp/result/shots.txt
+      - name: Отдать результат веткой ios-build
+        if: ${{ !cancelled() }}
+        run: |
+          cd /tmp/result
+          git init -q -b ios-build
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A; git commit -qm 'Сборка iPhone [skip ci]'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-build

@@ -1,0 +1,9 @@
+node_modules
+client/dist
+client/dist-preview
+.data
+.env
+.geo-cache
+.git
+tests
+docs
