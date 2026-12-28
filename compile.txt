@@ -1,0 +1,2 @@
+out/phone/Payload/Tripuxa.app/Info.plist: OK
+-rw-r--r--  1 runner  staff  9991850 Dec 28 22:13 out/Tripuxa.ipa
