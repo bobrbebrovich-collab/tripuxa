@@ -6,3 +6,4 @@ dist-preview
 .geo-cache
 *.log
 out
+__pycache__/
