@@ -212,6 +212,7 @@ private struct TalkView: View {
         }
         .safeAreaInset(edge: .bottom) { HStack(spacing: 12) { mic(mine, true); mic(other, false) }.padding(.horizontal, 20).padding(.vertical, 12) }
         .onDisappear { ear.stop(send: false) }
+        .tour("talk") { said = [Said(me: true, text: "Сколько стоит этот ковёр?", out: "Bu halı ne kadar?", to: "tr"), Said(me: false, text: "Sizin için bin beş yüz lira", out: "Для вас полторы тысячи лир", to: "ru")] }
         .sheet(item: $big) { s in SheetPage(title: "") { Text(s.out ?? s.text).font(.system(size: 44, weight: .bold)).minimumScaleFactor(0.4).frame(maxWidth: .infinity, minHeight: 260).multilineTextAlignment(.center) } }
     }
     private func bubble(_ s: Said) -> some View {
@@ -409,7 +410,7 @@ private struct PhotoTranslate: View {
         .onChange(of: picked) { Task { if let d = try? await picked?.loadTransferable(type: Data.self), let i = UIImage(data: d) { set(i) } } }
         .onChange(of: [mine, other]) { if let image { set(image) } }
         .onAppear { money = local ?? "USD" }
-        .tour("photo") { try? await Task.sleep(for: .seconds(2)); if let i = Pictures.art("menu") { set(i) } }
+        .tour("photo") { if let i = Pictures.art("menu") { set(i) } }
     }
     @ViewBuilder private var prices: some View {
         let list = Reader.prices(signs.map(\.text))

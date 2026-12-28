@@ -79,7 +79,7 @@ enum Live {
         for lang in Prefs.lang == "en" ? ["en"] : ["ru", "en"] {
             guard let title = (e["\(lang)wiki"] as? JSON)?["title"] as? String, let s = try? await json("https://\(lang).wikipedia.org/api/rest_v1/page/summary/\(API.escape(title.replacingOccurrences(of: " ", with: "_")))") as? JSON, let text = s["extract"] as? String, !text.isEmpty else { continue }
             let page = ((s["content_urls"] as? JSON)?["mobile"] as? JSON)?["page"] as? String
-            return (text, page.flatMap(URL.init), (s["originalimage"] as? JSON)?["source"] as? String)
+            return (text.replacingOccurrences(of: "\\s+([,.;:)])", with: "$1", options: .regularExpression), page.flatMap(URL.init), (s["originalimage"] as? JSON)?["source"] as? String)
         }
         return nil
     }
