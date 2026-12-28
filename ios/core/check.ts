@@ -32,6 +32,7 @@ for (const [place, card] of [['istanbul', 'ru'], ['istanbul', 'by'], ['kazan', '
 must((await home('istanbul', 'intl'))[0]!.url.includes('selected_currency=RUB'), 'валюта у партнёра')
 const air = '/flights?from=BER&to=IST&a=x&b=istanbul&alat=52&alon=13&acc=DE&depart=2027-02-01&ret=2027-02-06&adults=2&ride=plane&card='
 must((await names(air + 'intl')).some((l) => l.url.endsWith('/ber/ist/270201/270206/?adultsv2=2&currency=RUB')) && !(await names(air + 'ru')).some((l) => l.partner === 'skyscanner'), 'билеты под карту')
+must(!(await names(air.replace('acc=DE', 'acc=RU') + 'intl')).some((l) => l.partner === 'skyscanner'), 'Skyscanner не показывает рейсы из России')
 box.tripuxaFares('MOW-IST', JSON.stringify({ at: '2027-01-01T00:00:00Z', currency: 'RUB', fares: [fare('2027-02-01', '2027-02-06', 20000), fare('2027-02-03', '2027-02-08', 15000), fare('2027-02-01', undefined, 9000)] }))
 const live = await call('GET', ask); must(!live.demo && live.exact && live.offers.length === 1 && live.offers[0].price === 40000, 'настоящие цены'); must((await call('GET', ask.replace('02-01', '02-02'))).exact === false, 'ближайшие даты')
 box.tripuxaFares('MOW-IST', 'мусор'); must(!(await call('GET', ask)).demo, 'испорченный файл не должен стирать цены')

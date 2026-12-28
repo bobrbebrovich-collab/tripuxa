@@ -51,7 +51,8 @@ final class WebPage: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDow
         bar.progressTintColor = UIColor(Color.accent)
         bar.trackTintColor = .clear
         NSLayoutConstraint.activate([
-            web.topAnchor.constraint(equalTo: view.topAnchor), web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            // Сайт целиком между панелями: иначе они закрывают его кнопки
+            web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             web.leadingAnchor.constraint(equalTo: view.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), bar.leadingAnchor.constraint(equalTo: view.leadingAnchor), bar.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])

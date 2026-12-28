@@ -28,7 +28,9 @@ export function stayShops(links: PartnerLink[], place: { id: string; cc: string;
   return [...links.map(priced), ...(prefs.lang === 'ru' ? [own] : [])]
 }
 const short = (d: string) => d.slice(2).replaceAll('-', '')
-export function flightShops(links: PartnerLink[], q: { from: string; to: string; depart: string; ret?: string; adults: number }, card: Card): PartnerLink[] {
+export function flightShops(links: PartnerLink[], q: { from: string; to: string; depart: string; ret?: string; adults: number; a: { cc: string }; b: { cc: string } }, card: Card): PartnerLink[] {
+  // Skyscanner сам пишет, что не показывает рейсы в Россию, из неё и внутри неё
   if (!links.length || card !== 'intl') return links.filter((l) => l.partner !== 'kayak').map(priced)
+  if (q.a.cc === 'RU' || q.b.cc === 'RU') return links.map(priced)
   return [...links, { partner: 'skyscanner', name: 'Skyscanner', url: `https://www.skyscanner.net/transport/flights/${q.from.toLowerCase()}/${q.to.toLowerCase()}/${short(q.depart)}/${q.ret ? `${short(q.ret)}/` : ''}?adultsv2=${q.adults}` }].map(priced)
 }
