@@ -46,11 +46,15 @@ enum Live {
     /// Рестораны, отели и достопримечательности города. Популярные города собраны заранее и лежат в ветке places,
     /// для остальных статьи рядом находит Википедия, а рестораны Карты Apple.
     @MainActor static func fill(_ place: Place) async {
-        guard !API.live, Bundle.main.url(forResource: place.id, withExtension: "json", subdirectory: "places") == nil else { return }
+        guard !API.live else { return }
         if let task = filling[place.id] { return await task.value }
         let task = Task { @MainActor in
-            if let j = try? await json("https://raw.githubusercontent.com/bobrbebrovich-collab/tripuxa/places/\(place.id).json"), let d = try? JSONSerialization.data(withJSONObject: j), let text = String(data: d, encoding: .utf8) { Demo.shared.setPlaces(place.id, text); return }
-            async let food = apple(place, "food")
+            var ready = Bundle.main.url(forResource: place.id, withExtension: "json", subdirectory: "places") != nil
+            if !ready, let j = try? await json("https://raw.githubusercontent.com/bobrbebrovich-collab/tripuxa/places/\(place.id).json"), let d = try? JSONSerialization.data(withJSONObject: j), let text = String(data: d, encoding: .utf8) { Demo.shared.setPlaces(place.id, text); ready = true }
+            // На курортах в базе мало мест: добираем из Википедии
+            if ready, let known = try? await API.get("/pois?place=\(API.escape(place.id))&kind=sights", as: PoiList.self).items, known.count > 24 { return }
+            let full = ready
+            async let food = full ? [] : apple(place, "food")
             var pages: [Any] = [], more: JSON = [:]
             for _ in 0..<3 {
                 var q: [String: String] = ["action": "query", "format": "json", "generator": "search", "gsrsearch": "nearcoord:12km,\(place.lat),\(place.lon)", "gsrsort": "incoming_links_desc", "gsrlimit": "150", "gsrnamespace": "0", "prop": "pageprops|coordinates|description|pageimages|langlinks", "ppprop": "wikibase_item", "colimit": "max", "piprop": "thumbnail", "pithumbsize": "960", "pilimit": "max", "lllang": Prefs.lang, "lllimit": "max"]

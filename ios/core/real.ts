@@ -20,7 +20,12 @@ function city(id: string): City | null {
 }
 /** Места города вне базы приложения: приходят из сети и дополняют друг друга. */
 export const setPlaces = (id: string, json: string) => { const old = city(id) ?? ({} as City); cache.set(id, { ...old, ...JSON.parse(json) }) }
-export const setWiki = (id: string, lat: number, lon: number, json: string) => setPlaces(id, JSON.stringify(fromWiki(json, { lat, lon }, km)))
+/** Википедия дополняет список: то, что уже есть в базе, не повторяется. */
+export const setWiki = (id: string, lat: number, lon: number, json: string) => {
+  const old = city(id), more = fromWiki(json, { lat, lon }, km), known = [...(old?.sights ?? []), ...(old?.nature ?? [])]
+  const fresh = (list: any[]) => list.filter((x) => !known.some((k) => k.id === x.id || km(k, x) < 0.08))
+  setPlaces(id, JSON.stringify({ sights: [...(old?.sights ?? []), ...fresh(more.sights)], nature: [...(old?.nature ?? []), ...fresh(more.nature)] }))
+}
 const poi = (r: Row, kind: string) => ({ ...r, names: undefined, name: r.names?.[prefs.lang] || r.names?.en || r.name, nameLocal: r.name, kind, address: r.address ?? '', amenities: r.amenities ?? [] })
 const list = (id: string, kind: keyof City) => (city(id)?.[kind] ?? []).map((r) => poi(r, kind))
 const pax = (q: URLSearchParams) => Number(q.get('adults') ?? 1) || 1
