@@ -8,32 +8,51 @@ permissions:
   contents: write
 concurrency: {group: ios, cancel-in-progress: true}
 jobs:
-  app:
+  # Файл для телефона отдаётся сразу, снимки экранов идут рядом
+  phone:
     runs-on: macos-15-intel
-    timeout-minutes: 50
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Xcode 26
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
-          xcodebuild -version
-          xcrun simctl list devices available | grep -E "^--|iPhone 1[67] Pro "
+          mkdir -p /tmp/result
       - name: Приложение для iPhone
         run: |
           set -o pipefail
-          mkdir -p /tmp/result
           bash ios/build.sh phone 2>&1 | tee /tmp/result/compile.txt
           cp ios/out/Tripuxa.ipa /tmp/result/
+      - name: Отдать результат
+        if: ${{ always() }}
+        run: |
+          cd /tmp/result
+          git init -q -b result
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A; git commit -qm 'Сборка iPhone [skip ci]'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" result:ios-build
+  shots:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: {part: [1, 2]}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 26
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          mkdir -p /tmp/result
       - name: Экраны в симуляторе
         run: |
           set -o pipefail
           bash ios/build.sh sim 2>&1 | tee /tmp/result/compile-sim.txt
-          bash ios/shots.sh /tmp/result 2>&1 | tee /tmp/result/shots.txt
-      - name: Отдать результат веткой ios-build
-        if: ${{ !cancelled() }}
+          PART=${{ matrix.part }} bash ios/shots.sh /tmp/result 2>&1 | tee /tmp/result/shots.txt
+      - name: Отдать результат
+        if: ${{ always() }}
         run: |
           cd /tmp/result
-          git init -q -b ios-build
+          git init -q -b result
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A; git commit -qm 'Сборка iPhone [skip ci]'
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-build
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" result:ios-shots-${{ matrix.part }}

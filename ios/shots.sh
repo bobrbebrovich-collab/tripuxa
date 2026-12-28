@@ -17,8 +17,14 @@ shot() { # экран тема угол
   if grep -q app.tripuxa /tmp/apps.txt; then echo "$name: работает"; else echo "$name: УПАЛО"; FAIL=1; fi
 }
 WAIT=60 shot home light
-for s in home place flights tickets train stays hotel food picked dish review sight way map trip trip2 trip3 planner transport phrases item wallet frozen pay about; do shot $s light; done
-shot wallet light 180; shot frozen light 38; shot frozen dark; shot trip dark; shot home dark; shot dish dark
+if [ "${PART:-1}" = 1 ]; then
+  for s in home trip trip2 trip3 hotel stays dish review food frozen wallet; do shot $s light; done
+  shot frozen dark; shot frozen light 38; shot trip dark
+fi
+if [ "${PART:-2}" = 2 ]; then
+  for s in tickets train flights planner picked sight way map transport taxi phrases place item pay about; do shot $s light; done
+  shot home dark; shot dish dark; shot wallet light 180
+fi
 xcrun simctl spawn "$ID" log show --last 20m --style compact --predicate 'process == "Tripuxa" AND eventMessage CONTAINS "Tripuxa"' 2>/dev/null | grep -E 'Tripuxa( core)?: ' | head -40
 find ~/Library/Logs/DiagnosticReports -name 'Tripuxa*' -exec cp {} "$OUT/" \; 2>/dev/null
 exit $FAIL
