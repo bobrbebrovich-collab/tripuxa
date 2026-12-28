@@ -1,0 +1,12 @@
+home-light: работает
+tickets-light: работает
+ticket-light: работает
+bus-light: работает
+train-light: работает
+way-light: работает
+map-light: работает
+full-light: работает
+talk-light: работает
+words-light: работает
+photo-light: работает
+photo-dark: работает
